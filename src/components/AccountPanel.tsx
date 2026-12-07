@@ -84,10 +84,9 @@ export function AccountPanel() {
 
   if (user) {
     return (
-      <section aria-labelledby="conta" className="mt-10">
-        <h3 id="conta" className="mb-1 inline-block border-b-2 border-strong pb-2 text-[18px] font-medium">Conta</h3>
-        <div className="mb-3 border-t border-fg/10" />
-        <p className="mb-4 text-muted">Você está conectado como <strong className="text-fg">{user.email}</strong>. Seus salvos e gostos acompanham você em qualquer dispositivo.</p>
+      <section aria-labelledby="conta" className="mt-10 border-t border-fg/10 pt-8">
+        <h3 id="conta" className="display mb-3 text-[24px]">Conta</h3>
+          <p className="mb-4 text-muted">Você está conectado como <strong className="text-fg">{user.email}</strong>. Seus salvos e gostos acompanham você em qualquer dispositivo.</p>
         <div className="flex flex-col gap-2.5">
           <button type="button" className={outline} onClick={download}>Exportar meus dados</button>
           <button type="button" className={outline} onClick={clearHistory}>Apagar meu histórico de sugestões</button>
@@ -107,15 +106,14 @@ export function AccountPanel() {
   };
 
   return (
-    <section aria-labelledby="conta" className="mt-10">
-      <h3 id="conta" className="mb-1 inline-block border-b-2 border-strong pb-2 text-[18px] font-medium">Conta</h3>
-      <div className="mb-3 border-t border-fg/10" />
+    <section aria-labelledby="conta" className="mt-10 border-t border-fg/10 pt-8">
+      <h3 id="conta" className="display mb-3 text-[24px]">Conta</h3>
       {mode === "idle" ? (
         <>
           <p className="mb-4 max-w-sm text-muted">Crie uma conta para guardar salvos e gostos e continuar de onde parou em outro dispositivo. Sem conta, tudo segue neste aparelho.</p>
-          <div className="flex flex-col gap-2.5">
-            <button type="button" className={primary} onClick={() => { setMode("signin"); setMessage(null); }}>Entrar</button>
+          <div className="grid grid-cols-2 gap-2.5">
             <button type="button" className={outline} onClick={() => { setMode("signup"); setMessage(null); }}>Criar conta</button>
+            <button type="button" className={outline} onClick={() => { setMode("signin"); setMessage(null); }}>Entrar</button>
           </div>
           {note}
         </>

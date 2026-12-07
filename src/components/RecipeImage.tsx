@@ -27,22 +27,14 @@ export function RecipeImage({ recipe, className = "" }: { recipe: Recipe; classN
   const food = [mix(accent, "#000000", 0.2), accent, mix(accent, "#ffffff", 0.3), mix(accent, "#000000", 0.38), mix(accent, "#f5c26b", 0.35)];
   const leafTones = ["#4F6F36", "#3F5E2E", "#617F3F"];
 
-  // monte de comida: muitos pedaços irregulares, mais altos no centro
-  const pieces = Array.from({ length: 46 }, () => {
-    const t = rnd();
-    const ang = rnd() * Math.PI * 2;
-    const dist = Math.sqrt(t) * 118;
-    const cx = 200 + Math.cos(ang) * dist;
-    const mound = 1 - Math.min(1, dist / 130);
-    return {
-      cx,
-      cy: 178 + Math.sin(ang) * dist * 0.34 - mound * 34,
-      rx: 9 + rnd() * 17,
-      ry: 6 + rnd() * 11,
-      rot: rnd() * 180 - 90,
-      fill: food[Math.floor(rnd() * food.length)],
-    };
-  }).sort((a, b) => a.cy - b.cy);
+  // Sem foto: superfície lisa na cor da receita, com poucas ervas por cima. Nada de "pedaços"
+  // que sugiram um alimento específico (grãos, fatias…) e contradigam o título.
+  const garnish = Array.from({ length: 3 }, (_, i) => ({
+    x: 165 + i * 34 + rnd() * 14,
+    y: 168 + rnd() * 16,
+    rot: rnd() * 120 - 60,
+    s: 0.38 + rnd() * 0.16,
+  }));
 
   const leaves = Array.from({ length: 7 }, () => ({
     x: rnd() * 380 + 10,
@@ -79,6 +71,11 @@ export function RecipeImage({ recipe, className = "" }: { recipe: Recipe; classN
         <clipPath id={`clip-${id}`}>
           <path d="M60 188C60 120 120 60 200 60s140 60 140 128c0 22-60 42-140 42S60 210 60 188z" />
         </clipPath>
+        <radialGradient id={`food-${id}`} cx="42%" cy="35%" r="75%">
+          <stop offset="0%" stopColor={food[2]} />
+          <stop offset="55%" stopColor={food[1]} />
+          <stop offset="100%" stopColor={food[3]} />
+        </radialGradient>
         <radialGradient id={`inner-${id}`} cx="50%" cy="40%" r="70%">
           <stop offset="0%" stopColor="#F4EBDD" />
           <stop offset="100%" stopColor="#D9CCB8" />
@@ -98,13 +95,13 @@ export function RecipeImage({ recipe, className = "" }: { recipe: Recipe; classN
       <ellipse cx="200" cy="188" rx="148" ry="46" fill="#FBF6EC" />
       <ellipse cx="200" cy="188" rx="136" ry="40" fill={`url(#inner-${id})`} />
 
-      {/* comida */}
+      {/* comida: um domo liso, levemente brilhante */}
       <g clipPath={`url(#clip-${id})`}>
-        {pieces.map((p, i) => (
-          <g key={i} transform={`translate(${p.cx} ${p.cy}) rotate(${p.rot})`}>
-            <ellipse rx={p.rx} ry={p.ry} fill={p.fill} />
-            <ellipse cx={-p.rx * 0.25} cy={-p.ry * 0.3} rx={p.rx * 0.5} ry={p.ry * 0.28} fill="#fff" opacity="0.2" />
-            <ellipse rx={p.rx} ry={p.ry} fill="none" stroke="#000" strokeOpacity="0.1" />
+        <path d="M68 190c12-26 68-40 132-40s120 14 132 40c-30 20-80 28-132 28s-102-8-132-28z" fill={`url(#food-${id})`} />
+        <ellipse cx="172" cy="164" rx="60" ry="9" fill="#fff" opacity="0.16" />
+        {garnish.map((g, i) => (
+          <g key={i} transform={`translate(${g.x} ${g.y - 14}) rotate(${g.rot}) scale(${g.s})`}>
+            <path d="M0 -22C14 -12 14 12 0 22C-14 12 -14 -12 0 -22Z" fill={leafTones[i % leafTones.length]} />
           </g>
         ))}
       </g>

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { DIET_OPTIONS, GOAL_OPTIONS, MAX_GOALS, MEAL_OPTIONS, TIME_OPTIONS } from "@/lib/options";
 import { splitTerms } from "@/lib/text";
+import { useCombobox } from "@/lib/useCombobox";
 import { searchCities, type CityResult } from "@/services/weather";
 import type { DietaryPreference, Goal, MealType } from "@/types";
 import { Chip } from "./Chip";
@@ -43,7 +44,7 @@ function Row({
         <Icon size={30} className="shrink-0 text-strong" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="display text-[21px] leading-tight">{title}</span>
-          <span className="truncate text-[15px] text-muted">{summary}</span>
+          <span className="truncate text-[15px] text-muted">{summary.charAt(0).toUpperCase() + summary.slice(1)}</span>
         </span>
         <ChevronRight size={20} className={`shrink-0 text-strong transition-transform duration-300 ${open ? "rotate-90" : ""}`} />
       </button>
@@ -79,6 +80,14 @@ export function TasteProfile() {
       ctrl.abort();
     };
   }, [cityText]);
+
+  const pickCity = (c: CityResult) => {
+    skipSearch.current = true;
+    setCityText(c.city);
+    setSuggestions([]);
+    updateProfile({ city: c.city, country: c.country, timezone: c.timezone ?? profile.timezone });
+  };
+  const cityBox = useCombobox({ id: "city", items: suggestions, onPick: pickCity, onClose: () => setSuggestions([]) });
 
   const timeLabel = TIME_OPTIONS.find((t) => t.value === profile.usualPrepTime)?.label ?? "—";
   const dietSummary = profile.dietaryPreferences.length
@@ -264,6 +273,7 @@ export function TasteProfile() {
           </label>
           <input
             id="city"
+            {...cityBox.inputProps}
             value={cityText}
             autoComplete="off"
             onChange={(e) => setCityText(e.target.value)}
@@ -271,24 +281,19 @@ export function TasteProfile() {
             className="themed mt-1 min-h-11 w-full rounded-lg border border-strong/35 bg-transparent px-3 text-fg placeholder:text-muted/70"
           />
           {suggestions.length > 0 && (
-            <ul className="mt-1 divide-y divide-strong/10 rounded-lg border border-strong/25">
-              {suggestions.map((c) => (
-                <li key={`${c.city}-${c.admin}-${c.country}`}>
-                  <button
-                    type="button"
-                    className="themed min-h-11 w-full px-3 text-left text-sm hover:bg-strong/10"
-                    onClick={() => {
-                      skipSearch.current = true;
-                      setCityText(c.city);
-                      setSuggestions([]);
-                      updateProfile({ city: c.city, country: c.country, timezone: c.timezone ?? profile.timezone });
-                    }}
-                  >
+            <ul {...cityBox.listProps} aria-label="Cidades sugeridas" className="mt-1 divide-y divide-strong/10 rounded-lg border border-strong/25">
+              {suggestions.map((c, i) => (
+                <li
+                  key={`${c.city}-${c.admin}-${c.country}`}
+                  {...cityBox.optionProps(i)}
+                  className={`themed flex min-h-11 cursor-pointer items-center px-3 text-sm hover:bg-strong/10 ${cityBox.active === i ? "bg-strong/10" : ""}`}
+                >
+                  <span>
                     {c.city}
                     <span className="text-muted">
                       {c.admin ? `, ${c.admin}` : ""} · {c.country}
                     </span>
-                  </button>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -314,7 +319,7 @@ export function TasteProfile() {
           onClick={() => {
             if (window.confirm("Apagar todos os seus dados deste aparelho? Isso não pode ser desfeito.")) eraseAll();
           }}
-          className="themed min-h-11 underline-offset-4 hover:text-fg hover:underline"
+          className="min-h-11 font-medium text-red-800 underline-offset-4 hover:underline"
         >
           Apagar meus dados
         </button>

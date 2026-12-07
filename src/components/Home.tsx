@@ -3,6 +3,7 @@
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { INTENT_WEIGHTS } from "@/config/recommendation-weights";
+import { contextLine } from "@/lib/context";
 import { paletteVars } from "@/lib/theme";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { recommend } from "@/services/recommendation";
@@ -23,7 +24,7 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 const SWITCH_MS = 650;
 
 export function Home() {
-  const { getData, profile, logEvent, giveFeedback, isSaved, toggleSaved } = useApp();
+  const { data, getData, profile, logEvent, giveFeedback, isSaved, toggleSaved } = useApp();
   const { recipes: catalog, byId } = useCatalog();
   const { status, weather } = useWeather();
   const desktop = useMediaQuery("(min-width: 1024px)");
@@ -31,6 +32,10 @@ export function Home() {
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [homeState, setHomeState] = useState<HomeState>("suggestion");
   const [libraryOpen, setLibraryOpen] = useState(false);
+  // A pergunta "Outra sugestão" abre por cima do estado atual (sugestão ou receita aberta), sem trocar a tela de trás.
+  const [asking, setAsking] = useState(false);
+  const [toast, setToast] = useState(false);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [waited, setWaited] = useState(false);
   const [noMatch, setNoMatch] = useState(false);
 
@@ -97,6 +102,7 @@ export function Home() {
 
   useEffect(() => () => {
     if (switchTimer.current) clearTimeout(switchTimer.current);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
   }, []);
 
   /* ───── ações ───── */
@@ -114,6 +120,7 @@ export function Home() {
     const minutes = INTENT_WEIGHTS.expiresMinutes;
     intentRef.current = { preference, sessionStart: now, expires: now + minutes * 60_000 };
     logEvent(recipe.id, "recipe_skipped");
+    setAsking(false);
     const next = pick(recipe);
     if (next) show(next);
     else setHomeState("suggestion");
@@ -140,18 +147,20 @@ export function Home() {
 
   // Escape: fecha a biblioteca; senão recolhe a receita aberta. Listener estável + refs
   // (re-registrar a cada estado fazia o mesmo Escape fechar biblioteca *e* receita).
-  const uiRef = useRef({ libraryOpen, homeState });
+  const uiRef = useRef({ libraryOpen, homeState, asking });
   useEffect(() => {
-    uiRef.current = { libraryOpen, homeState };
-  }, [libraryOpen, homeState]);
+    uiRef.current = { libraryOpen, homeState, asking };
+  }, [libraryOpen, homeState, asking]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
-      const { libraryOpen: lib, homeState: state } = uiRef.current;
+      const { libraryOpen: lib, homeState: state, asking: ask } = uiRef.current;
       if (lib) {
         e.preventDefault();
         setLibraryOpen(false);
+      } else if (ask) {
+        setAsking(false);
       } else if (state === "recipeOpen" || state === "alternativePrompt") {
         setHomeState("suggestion");
       }
@@ -176,7 +185,6 @@ export function Home() {
   }
 
   const open = homeState === "recipeOpen";
-  const asking = homeState === "alternativePrompt";
   const hour = new Date().getHours();
   const mood =
     weather && (weather.condition === "rain" || weather.condition === "storm")
@@ -185,7 +193,21 @@ export function Home() {
         ? "night"
         : null;
   const saved = isSaved(recipe.id);
-  const openAsk = () => setHomeState("alternativePrompt");
+  const why = contextLine(hour, weather, profile.weatherEnabled ? profile.city : undefined);
+  const eyebrow = <p className="text-[13px] font-medium uppercase tracking-[0.16em] text-strong">{why}</p>;
+  const openAsk = () => setAsking(true);
+  const openLibrary = () => {
+    setToast(false);
+    setLibraryOpen(true);
+  };
+  const likedBefore = data.feedback.filter((f) => f.recipeId === recipe.id).at(-1)?.type === "liked";
+
+  const onSave = () => {
+    const nowSaved = toggleSaved(recipe.id);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToast(nowSaved);
+    if (nowSaved) toastTimer.current = setTimeout(() => setToast(false), 3500);
+  };
 
   const image = (cls: string) => (
     <motion.div layoutId="hero-image" transition={{ duration: 0.55, ease: EASE }} className={cls}>
@@ -213,7 +235,7 @@ export function Home() {
     <button
       type="button"
       aria-pressed={saved}
-      onClick={() => toggleSaved(recipe.id)}
+      onClick={onSave}
       className={`themed inline-flex h-14 w-full items-center justify-center gap-3 rounded-full text-[17px] font-medium transition-colors duration-300 ${
         saved ? "bg-accent/15 text-strong" : "bg-strong text-white shadow-[0_8px_20px_-8px_var(--strong)]"
       }`}
@@ -223,7 +245,7 @@ export function Home() {
     </button>
   );
 
-  const feedback = <FeedbackButtons key={recipe.id} onLike={like} onDislike={dislike} onOther={openAsk} />;
+  const feedback = <FeedbackButtons key={recipe.id} initialLiked={likedBefore} compact onLike={like} onDislike={dislike} onOther={openAsk} />;
 
   const fade = {
     initial: { opacity: 0 },
@@ -236,19 +258,22 @@ export function Home() {
       type="button"
       onClick={() => setHomeState("suggestion")}
       aria-label="Voltar para a sugestão"
-      className="themed flex h-11 w-11 items-center justify-center rounded-2xl bg-card text-strong shadow-sm"
+      className="themed flex h-11 w-11 items-center justify-center rounded-2xl bg-card text-strong shadow-sm lg:w-auto lg:gap-1.5 lg:rounded-full lg:pl-3 lg:pr-5 lg:text-[15px] lg:font-medium"
     >
       <ChevronLeft size={22} />
+      <span className="hidden lg:inline" aria-hidden>
+        Voltar
+      </span>
     </button>
   );
 
   return (
-    <div className="themed relative min-h-dvh overflow-x-hidden text-fg" style={paletteVars(recipe.palette)}>
+    <div className="themed relative isolate min-h-dvh overflow-x-hidden text-fg" style={paletteVars(recipe.palette)}>
       <AtmosphereBackground palette={recipe.palette} mood={mood} />
 
       {!(open && !desktop) && (
         <div className="fixed right-3 top-3 z-30 lg:right-8 lg:top-6">
-          <LibraryButton onClick={() => setLibraryOpen(true)} />
+          <LibraryButton onClick={openLibrary} />
         </div>
       )}
 
@@ -267,7 +292,8 @@ export function Home() {
                 <section className="grid min-h-dvh grid-cols-[1.5fr_1fr] items-center gap-4 pr-[6vw]">
                   {image("-ml-[3vw] w-[calc(100%+3vw)] max-w-[980px] self-center")}
                   <div className="flex max-w-[440px] flex-col gap-6">
-                    <h1 className="display text-[clamp(44px,4.6vw,68px)]">{recipe.title}</h1>
+                    {eyebrow}
+                    <h1 className="display -mt-3 text-[clamp(44px,4.6vw,68px)]">{recipe.title}</h1>
                     <p className="max-w-[26ch] text-[19px] leading-snug text-muted">{recipe.description}</p>
                     <div className="mt-2">{suggestionActions}</div>
                   </div>
@@ -279,6 +305,7 @@ export function Home() {
                 <section className="flex min-h-dvh flex-col px-6 pb-8 pt-14">
                   {image("-mx-[10%] w-[120%] max-w-none")}
                   <div className="mt-auto flex flex-col gap-3">
+                    {eyebrow}
                     <h1 className="display text-[clamp(38px,11vw,52px)]">{recipe.title}</h1>
                     <p className="max-w-[28ch] text-[18px] leading-snug text-muted">{recipe.description}</p>
                     <div className="mt-3">{suggestionActions}</div>
@@ -288,22 +315,26 @@ export function Home() {
 
               {open && desktop && (
                 /* ───────── Desktop · receita aberta ───────── */
-                <article className="grid min-h-dvh grid-cols-[1.05fr_1fr] gap-6 py-8 pl-0 pr-[4vw]">
-                  <div className="flex flex-col justify-center">
-                    {image("-ml-[2vw] w-[calc(100%+2vw)] max-w-[720px] [&_img]:lg:max-h-[56dvh]")}
-                    <motion.div {...fade} className="relative z-10 -mt-10 pl-[4vw]">
-                      <div className="mb-3">{back}</div>
-                      <h1 className="display text-[clamp(40px,4vw,60px)]">{recipe.title}</h1>
-                      <RecipeMeta recipe={recipe} className="mt-3" />
+                <article className="relative grid min-h-dvh grid-cols-[1.1fr_1fr] gap-8 py-[6vh] pl-0 pr-[3vw]">
+                  <div className="fixed left-8 top-6 z-30">{back}</div>
+                  {/* refs: foto grande no alto, título grande ancorado embaixo à esquerda */}
+                  <div className="flex flex-col justify-end">
+                    {image("-ml-[2vw] w-[calc(100%+2vw)] max-w-[860px] [&_img]:lg:max-h-[64dvh] [&_svg]:max-h-[60dvh]")}
+                    <motion.div {...fade} className="relative z-10 -mt-6 pl-[4vw]">
+                      <h1 className="display text-[clamp(48px,4.8vw,78px)]">{recipe.title}</h1>
+                      <RecipeMeta recipe={recipe} className="mt-3 text-[19px]" />
                     </motion.div>
                   </div>
-                  <motion.div {...fade} className="flex items-center">
-                    <div className="w-full rounded-[28px] bg-card px-10 py-7 shadow-[0_30px_60px_-30px_rgba(80,40,10,0.35)] backdrop-blur-sm">
+                  {/* refs: painel de altura cheia, conteúdo no topo e "Salvar" no pé */}
+                  <motion.div {...fade} className="flex">
+                    <div className="flex w-full flex-col rounded-[28px] bg-card px-12 py-10 shadow-[0_30px_60px_-30px_rgba(80,40,10,0.35)] backdrop-blur-sm">
                       <Ingredients recipe={recipe} />
-                      <hr className="my-5 border-fg/10" />
+                      <hr className="my-6 border-fg/10" />
                       <Steps recipe={recipe} />
-                      <div className="mt-6">{saveButton}</div>
-                      <div className="mt-2">{feedback}</div>
+                      <div className="mt-auto pt-8">{saveButton}</div>
+                      <div className="mt-3">
+                        <FeedbackButtons key={recipe.id} initialLiked={likedBefore} compact onLike={like} onDislike={dislike} onOther={openAsk} />
+                      </div>
                     </div>
                   </motion.div>
                 </article>
@@ -315,7 +346,7 @@ export function Home() {
                   <div className="relative px-4 pt-3">
                     <div className="absolute inset-x-4 top-3 z-10 flex justify-between">
                       {back}
-                      <LibraryButton boxed onClick={() => setLibraryOpen(true)} />
+                      <LibraryButton boxed onClick={openLibrary} />
                     </div>
                     {image("mx-auto mt-6 w-[104%] -translate-x-[2%]")}
                   </div>
@@ -344,8 +375,32 @@ export function Home() {
             key="ask"
             isDesktop={desktop}
             onChoose={chooseIntent}
-            onCancel={() => setHomeState("suggestion")}
+            onCancel={() => setAsking(false)}
           />
+        )}
+      </AnimatePresence>
+
+      {/* Retorno ao salvar: diz onde a receita foi parar e leva até lá. */}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            key="toast"
+            role="status"
+            className="themed fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-sm items-center justify-between gap-3 rounded-2xl bg-fg py-2 pl-5 pr-2 text-[15px] text-paper shadow-lg lg:bottom-8"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            transition={{ duration: 0.3, ease: EASE }}
+          >
+            Salva na sua Biblioteca
+            <button
+              type="button"
+              onClick={openLibrary}
+              className="min-h-11 rounded-xl px-4 font-medium underline-offset-4 hover:underline"
+            >
+              Ver
+            </button>
+          </motion.div>
         )}
       </AnimatePresence>
 

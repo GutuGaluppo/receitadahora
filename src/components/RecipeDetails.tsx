@@ -1,7 +1,37 @@
 "use client";
 
 import { useState } from "react";
+import { ingredientImage } from "@/lib/ingredient-images";
 import type { Recipe } from "@/types";
+
+/** Foto do ingrediente num medalhão creme; sem arquivo correspondente, um ponto da cor do acento. */
+export function IngredientThumb({ name, checked }: { name: string; checked: boolean }) {
+  const src = ingredientImage(name);
+  if (!src) {
+    // Mesmo medalhão das fotos (alinha o texto), com um ponto da cor do acento no centro.
+    return (
+      <span
+        aria-hidden
+        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-card shadow-[inset_0_0_0_1px_rgba(120,70,30,0.12)] transition-opacity duration-300 peer-focus-visible:ring-2 peer-focus-visible:ring-strong peer-focus-visible:ring-offset-2 ${
+          checked ? "opacity-45" : ""
+        }`}
+      >
+        <span className="h-2 w-2 rounded-full bg-accent/70" />
+      </span>
+    );
+  }
+  return (
+    <span
+      aria-hidden
+      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-card shadow-[inset_0_0_0_1px_rgba(120,70,30,0.12)] transition-opacity duration-300 peer-focus-visible:ring-2 peer-focus-visible:ring-strong peer-focus-visible:ring-offset-2 ${
+        checked ? "opacity-45" : ""
+      }`}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- ícones locais pequenos, sem otimização */}
+      <img src={src} alt="" width={40} height={40} loading="lazy" decoding="async" className="h-9 w-9 select-none object-contain" draggable={false} />
+    </span>
+  );
+}
 
 export function RecipeMeta({ recipe, className = "" }: { recipe: Recipe; className?: string }) {
   return (
@@ -52,8 +82,9 @@ export function Ingredients({ recipe }: { recipe: Recipe }) {
           return (
             <li key={ing.item}>
               {/* marcar enquanto prepara: toque risca o item */}
-              <label className="flex min-h-8 cursor-pointer items-center gap-4 py-0.5 text-[17px]">
+              <label className="flex min-h-9 cursor-pointer items-center gap-4 text-[17px]">
                 <input type="checkbox" className="peer sr-only" checked={checked} onChange={() => toggle(ing.item)} />
+                {/* refs: ponto simples. Fotos de ingrediente ficam em IngredientThumb, desligadas por ora. */}
                 <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent/70 peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-strong peer-focus-visible:ring-offset-2" />
                 <span className={checked ? "text-muted line-through decoration-1" : ""}>{ingredientLine(ing)}</span>
               </label>

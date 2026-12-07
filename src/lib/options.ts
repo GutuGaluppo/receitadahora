@@ -16,10 +16,10 @@ export const GOAL_OPTIONS: { id: Goal; label: string }[] = [
 ];
 
 export const TIME_OPTIONS: { value: number; label: string }[] = [
-  { value: 10, label: "10 minutos" },
-  { value: 20, label: "20 minutos" },
-  { value: 30, label: "30 minutos" },
-  { value: 45, label: "45+ minutos" },
+  { value: 10, label: "Até 10 minutos" },
+  { value: 20, label: "Até 20 minutos" },
+  { value: 30, label: "Até 30 minutos" },
+  { value: 45, label: "45 minutos ou mais" },
 ];
 
 export const MEAL_OPTIONS = [

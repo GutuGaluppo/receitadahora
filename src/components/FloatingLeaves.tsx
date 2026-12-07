@@ -37,7 +37,7 @@ export function FloatingLeaves({ corners = ["tr", "bl"], seed = "onboarding" }: 
 /** Silhueta de skyline genérica (nunca turística), bem discreta. */
 export function Skyline() {
   return (
-    <svg aria-hidden viewBox="0 0 400 120" preserveAspectRatio="xMidYMax slice" className="pointer-events-none absolute inset-x-0 bottom-0 h-[26%] w-full opacity-[0.16]">
+    <svg aria-hidden viewBox="0 0 400 120" preserveAspectRatio="xMidYMax slice" className="pointer-events-none absolute inset-x-0 bottom-0 h-[22%] w-full opacity-[0.12]">
       <path d="M0 120V84h18V70h14v14h12V58h16v26h10V76h20v8h14V50h12v34h16V64h18v20h12V72h22v12h16V40h4V28h2v12h4v44h14V74h20v10h18V62h16v22h14V80h20v40z" fill="#8A4B2A" />
     </svg>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { useEffect, useRef, type KeyboardEvent } from "react";
 import { Bolt, Heart, Leaf, Shuffle } from "./icons";
 import type { Intent } from "@/types";
 
@@ -26,6 +27,30 @@ export function AlternativePrompt({
   onCancel: () => void;
   isDesktop: boolean;
 }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  // Foco entra na primeira opção e volta para quem abriu ao fechar.
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    panelRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    return () => opener?.focus?.();
+  }, []);
+
+  // Tab circula dentro do painel (é um diálogo modal).
+  const trapTab = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Tab" || !panelRef.current) return;
+    const items = [...panelRef.current.querySelectorAll<HTMLButtonElement>("button")];
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+
   return (
     <>
       <motion.div
@@ -41,6 +66,8 @@ export function AlternativePrompt({
         role="dialog"
         aria-modal="true"
         aria-labelledby="alt-title"
+        ref={panelRef}
+        onKeyDown={trapTab}
         className={`themed fixed z-50 bg-card px-6 pb-8 pt-4 shadow-[0_-12px_40px_-12px_rgba(60,30,10,0.3)] backdrop-blur-md ${
           isDesktop
             ? "left-1/2 top-1/2 w-[440px] rounded-3xl pt-8"

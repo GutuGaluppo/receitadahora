@@ -8,7 +8,7 @@ async function onboard(page: Page) {
   await expect(page.getByRole("heading", { name: "O que importa mais para você?" })).toBeVisible();
   await page.getByRole("checkbox", { name: "Mais proteína" }).click();
   await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByRole("radio", { name: "20 minutos" }).click();
+  await page.getByRole("radio", { name: "Até 20 minutos" }).click();
   await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page.getByRole("heading", { name: "Posso considerar o clima da sua cidade?" })).toBeVisible();
   await page.getByRole("button", { name: "Agora não" }).click();
@@ -41,7 +41,7 @@ test("abre receita sem recarregar a página; salva; biblioteca reflete", async (
 
   await page.getByRole("button", { name: "Abrir biblioteca" }).click();
   const drawer = page.getByRole("dialog", { name: "Biblioteca" });
-  await expect(drawer.getByText("Receitas salvas (1)")).toBeVisible();
+  await expect(drawer.getByRole("tab", { name: /Receitas salvas/, selected: true })).toBeVisible();
   await expect(drawer.getByText(title).first()).toBeVisible();
 
   await page.keyboard.press("Escape");
@@ -78,5 +78,5 @@ test("preferências do Meu Gosto persistem após recarregar", async ({ page }) =
   await expect(page.getByRole("button", { name: "Ver receita" })).toBeVisible();
   await page.getByRole("button", { name: "Abrir biblioteca" }).click();
   await page.getByRole("button", { name: "Meu gosto" }).click();
-  await expect(page.getByRole("button", { name: /Alimentação/ })).toContainText("vegano");
+  await expect(page.getByRole("button", { name: /Alimentação/ })).toContainText(/vegano/i);
 });

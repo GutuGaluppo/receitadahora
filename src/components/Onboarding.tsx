@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { DIET_OPTIONS, GOAL_OPTIONS, MAX_GOALS, TIME_OPTIONS } from "@/lib/options";
 import { splitTerms } from "@/lib/text";
+import { useCombobox } from "@/lib/useCombobox";
 import { paletteBackground, paletteVars } from "@/lib/theme";
 import { defaultProfile } from "@/services/storage";
 import { searchCities, type CityResult } from "@/services/weather";
@@ -78,15 +79,17 @@ function OptionRow({
 }
 
 const primary =
-  "themed inline-flex h-14 w-full items-center justify-center gap-3 rounded-full bg-strong px-8 text-[17px] font-medium text-white shadow-[0_8px_20px_-8px_var(--strong)] disabled:opacity-40";
+  "themed inline-flex h-14 w-full items-center justify-center gap-3 rounded-full bg-strong px-8 text-[17px] font-medium text-white shadow-[0_8px_20px_-8px_var(--strong)] disabled:cursor-not-allowed disabled:bg-strong/35 disabled:shadow-none";
 const outline =
-  "themed inline-flex h-14 w-full items-center justify-center rounded-full border border-strong/35 px-8 text-[17px] font-medium text-strong hover:bg-strong/5";
+  "themed inline-flex h-14 w-full items-center justify-center rounded-full border border-strong/35 bg-card px-8 text-[17px] font-medium text-strong hover:border-strong/60";
 
 export function Onboarding() {
   // O Gate só renderiza o onboarding com catálogo não vazio; o herói vem do Studio (featured ou a 1ª receita).
   const HERO = useCatalog().hero!;
   const { completeOnboarding } = useApp();
   const [step, setStep] = useState(0); // 0 = boas-vindas; 1..4 = perguntas
+  // Tela realmente visível: só muda quando a anterior termina de sair (a largura do layout segue esta, sem "espremer" a saída).
+  const [shown, setShown] = useState(0);
   const [diet, setDiet] = useState<DietaryPreference[]>([]);
   const [allergyText, setAllergyText] = useState("");
   const [showAllergy, setShowAllergy] = useState(false);
@@ -107,6 +110,13 @@ export function Onboarding() {
       ctrl.abort();
     };
   }, [cityText, picked]);
+
+  const pickCity = (c: CityResult) => {
+    setPicked(c);
+    setCityText(c.city);
+    setSuggestions([]);
+  };
+  const cityBox = useCombobox({ id: "ob-city", items: suggestions, onPick: pickCity, onClose: () => setSuggestions([]) });
 
   const finish = (useWeather: boolean) => {
     const base = defaultProfile();
@@ -131,26 +141,25 @@ export function Onboarding() {
 
   const nextButton = (
     <button type="button" onClick={next} disabled={!canNext} className={primary}>
-      {step === 0 ? "Começar" : "Continuar"} <ArrowRight size={20} />
+      {step === 0 ? "Começar" : step === 2 && goals.length === 0 ? "Pular por agora" : "Continuar"} <ArrowRight size={20} />
     </button>
   );
 
   const screens: Record<number, React.ReactNode> = {
     0: (
-      <div className="flex min-h-[calc(100dvh-2rem)] flex-col">
-        <div className="-mx-8 mt-2">
+      <div className="flex min-h-[calc(100dvh-4rem)] flex-col justify-center gap-6 lg:grid lg:grid-cols-[1.2fr_1fr] lg:items-center lg:gap-16">
+        <div className="-mx-8 lg:mx-0">
           <RecipeImage recipe={HERO} />
         </div>
-        <div className="mt-auto flex flex-col gap-4 pb-2">
-          <h1 className="display text-[clamp(44px,12vw,60px)]">
-            Vamos
-            <br />
+        <div className="flex flex-col gap-4">
+          <h1 className="display text-[clamp(44px,12vw,60px)] lg:text-[clamp(56px,5vw,76px)]">
+            Vamos <br />
             nos conhecer
           </h1>
           <p className="max-w-[30ch] text-[18px] leading-snug text-muted">
             Em algumas perguntas rápidas, podemos sugerir receitas que combinam com o seu dia a dia.
           </p>
-          <div className="mt-3">{nextButton}</div>
+          <div className="mt-3 lg:max-w-[400px]">{nextButton}</div>
         </div>
       </div>
     ),
@@ -203,7 +212,15 @@ export function Onboarding() {
       <div className="flex flex-col gap-6">
         <div>
           <h1 className="display text-[clamp(38px,10vw,48px)]">O que importa mais para você?</h1>
-          <p className="mt-3 text-[17px] text-muted">Escolha até {MAX_GOALS} prioridades.</p>
+          <p className="mt-3 text-[17px] text-muted" aria-live="polite">
+            Escolha até {MAX_GOALS} prioridades.
+            {goals.length > 0 && (
+              <span className="text-strong">
+                {" "}
+                {goals.length} de {MAX_GOALS} escolhidas.
+              </span>
+            )}
+          </p>
         </div>
         <div className="flex flex-col gap-3" role="group" aria-label="Objetivos">
           {GOAL_OPTIONS.map((g) => {
@@ -251,13 +268,14 @@ export function Onboarding() {
           Usamos apenas sua cidade para sugerir receitas que combinam com o clima da sua região.
         </p>
         <div className="relative z-10 mt-6">
-          <div className="flex min-h-[64px] items-center gap-4 rounded-[22px] bg-card px-5 shadow-sm backdrop-blur-sm">
+          <div className="flex min-h-[64px] items-center gap-4 rounded-[22px] bg-card px-5 shadow-sm backdrop-blur-sm focus-within:ring-2 focus-within:ring-strong">
             <Pin size={24} className="shrink-0 text-strong" />
             <label htmlFor="ob-city" className="sr-only">
               Sua cidade
             </label>
             <input
               id="ob-city"
+              {...cityBox.inputProps}
               value={cityText}
               autoComplete="off"
               onChange={(e) => {
@@ -265,34 +283,30 @@ export function Onboarding() {
                 setPicked(null);
               }}
               placeholder="Sua cidade"
-              className="min-w-0 flex-1 bg-transparent text-[17px] placeholder:text-muted/70 focus:outline-none"
+              className="min-w-0 flex-1 bg-transparent text-[17px] placeholder:text-muted/70 focus-visible:outline-none"
             />
             <Pencil size={20} className="shrink-0 text-strong" />
           </div>
           {suggestions.length > 0 && !picked && (
-            <ul className="mt-2 divide-y divide-fg/10 overflow-hidden rounded-[18px] bg-card shadow-sm backdrop-blur-sm">
-              {suggestions.map((c) => (
-                <li key={`${c.city}-${c.admin}-${c.country}`}>
-                  <button
-                    type="button"
-                    className="min-h-12 w-full px-5 text-left hover:bg-strong/5"
-                    onClick={() => {
-                      setPicked(c);
-                      setCityText(c.city);
-                      setSuggestions([]);
-                    }}
-                  >
+            <ul {...cityBox.listProps} aria-label="Cidades sugeridas" className="mt-2 divide-y divide-fg/10 overflow-hidden rounded-[18px] bg-card shadow-sm backdrop-blur-sm">
+              {suggestions.map((c, i) => (
+                <li
+                  key={`${c.city}-${c.admin}-${c.country}`}
+                  {...cityBox.optionProps(i)}
+                  className={`flex min-h-12 cursor-pointer items-center px-5 hover:bg-strong/5 ${cityBox.active === i ? "bg-strong/10" : ""}`}
+                >
+                  <span>
                     {c.city}
                     <span className="text-muted">
                       {c.admin ? `, ${c.admin}` : ""} · {c.country}
                     </span>
-                  </button>
+                  </span>
                 </li>
               ))}
             </ul>
           )}
         </div>
-        <div className="relative z-10 mt-auto flex flex-col gap-3 pt-10">
+        <div className="relative z-10 mt-auto flex flex-col gap-3 pt-10 lg:mt-0">
           <button type="button" onClick={() => finish(true)} disabled={!cityText.trim()} className={primary}>
             Sim, usar minha cidade
           </button>
@@ -309,7 +323,11 @@ export function Onboarding() {
       className="themed relative min-h-dvh overflow-hidden text-fg"
       style={{ ...paletteVars(HERO.palette), background: bg }}
     >
-      {step > 0 && step < QUESTIONS && <FloatingLeaves corners={["tr"]} seed={`s${step}`} />}
+      {step > 0 && step < QUESTIONS && (
+        <div aria-hidden className="hidden lg:block">
+          <FloatingLeaves corners={["tr"]} seed={`s${step}`} />
+        </div>
+      )}
       {weatherStep && (
         <>
           <div aria-hidden className="absolute inset-0 bg-[radial-gradient(ellipse_at_80%_20%,rgba(255,196,120,0.55),transparent_60%)]" />
@@ -317,7 +335,7 @@ export function Onboarding() {
         </>
       )}
 
-      <main className="relative mx-auto flex min-h-dvh w-full max-w-[520px] flex-col px-8 pb-8 pt-8">
+      <main className={`relative mx-auto flex min-h-dvh w-full flex-col px-8 pb-8 pt-8 ${shown === 0 ? "max-w-[520px] lg:max-w-[1200px]" : "max-w-[520px] lg:pt-[12vh]"}`}>
         {step > 0 && (
           <div className="mb-8" aria-live="polite">
             <div className="flex items-center justify-between text-[13px] uppercase tracking-[0.2em] text-muted">
@@ -343,11 +361,11 @@ export function Onboarding() {
           </div>
         )}
 
-        <div className="flex flex-1 flex-col">
-          <AnimatePresence mode="wait" initial={false}>
+        <div className={`flex flex-1 flex-col ${shown > 0 ? "lg:flex-none" : ""}`}>
+          <AnimatePresence mode="wait" initial={false} onExitComplete={() => setShown(step)}>
             <motion.div
               key={step}
-              className="flex flex-1 flex-col"
+              className={`flex flex-1 flex-col ${step > 0 ? "lg:flex-none" : ""}`}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
