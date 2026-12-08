@@ -2,36 +2,40 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
+import { PALETTES } from "@/data/palettes";
 import { DIET_OPTIONS, GOAL_OPTIONS, MAX_GOALS, TIME_OPTIONS } from "@/lib/options";
+import { cutoutSrc } from "@/lib/ingredient-images";
+import { EASE_OUT } from "@/lib/motion";
 import { splitTerms } from "@/lib/text";
 import { useCombobox } from "@/lib/useCombobox";
-import { paletteBackground, paletteVars } from "@/lib/theme";
+import { paletteVars } from "@/lib/theme";
 import { defaultProfile } from "@/services/storage";
 import { searchCities, type CityResult } from "@/services/weather";
 import type { DietaryPreference, Goal } from "@/types";
-import { FloatingLeaves, Skyline } from "./FloatingLeaves";
-import {
-  ArrowRight, Bolt, Bottle, Check, Clock, Coins, Dumbbell, Heart, Leaf, Pencil, Pin, Plus, Sparkle, Wheat,
-} from "./icons";
+import { AtmosphereBackground } from "./AtmosphereBackground";
+import { Headline } from "./Headline";
+import { ArrowRight, Check, Pin, Plus } from "./icons";
 import { useApp } from "./providers/AppProvider";
 import { useCatalog } from "./providers/CatalogProvider";
-import { RecipeImage } from "./RecipeImage";
+import { RecipeScene } from "./RecipeScene";
 
-const EASE = [0.22, 1, 0.36, 1] as const;
 const QUESTIONS = 4;
 
-const DIET_ICON: Record<DietaryPreference, typeof Leaf> = {
-  vegetarian: Leaf,
-  vegan: Leaf,
-  "lactose-free": Bottle,
-  "gluten-free": Wheat,
+/** Cada pergunta tem a sua cor: antecipa o que o app faz a cada receita. */
+const STEP_PALETTE = [null, PALETTES.fresh, PALETTES.saffron, PALETTES.cozy, PALETTES.sea];
+
+const DIET_CUTOUT: Record<DietaryPreference, string> = {
+  vegetarian: "ovos",
+  vegan: "brocolis",
+  "lactose-free": "leite-coco",
+  "gluten-free": "quinoa",
 };
-const GOAL_ICON: Record<Goal, typeof Leaf> = {
-  "eat-better": Heart,
-  protein: Dumbbell,
-  save: Coins,
-  quick: Bolt,
-  explore: Sparkle,
+const GOAL_CUTOUT: Record<Goal, string> = {
+  "eat-better": "espinafre",
+  protein: "salmao",
+  save: "feijao-preto",
+  quick: "espaguete",
+  explore: "repolho-roxo",
 };
 
 function toggle<T>(list: T[], v: T): T[] {
@@ -39,14 +43,14 @@ function toggle<T>(list: T[], v: T): T[] {
 }
 
 function OptionRow({
-  icon: Icon,
+  cutout,
   label,
   selected,
   onClick,
   disabled,
   role = "checkbox",
 }: {
-  icon: typeof Leaf;
+  cutout?: string;
   label: string;
   selected: boolean;
   onClick: () => void;
@@ -60,36 +64,37 @@ function OptionRow({
       aria-checked={selected}
       disabled={disabled}
       onClick={onClick}
-      className={`flex min-h-[58px] w-full items-center gap-4 rounded-[22px] border px-5 text-left text-[17px] transition-colors duration-300 disabled:cursor-not-allowed disabled:opacity-45 ${
-        selected ? "border-strong/45 bg-accent/15 text-strong" : "border-fg/10 bg-white/30 text-fg hover:border-strong/30"
-      }`}
+      className="press flex min-h-[76px] w-full items-center gap-5 border-b border-fg/12 text-left disabled:cursor-not-allowed disabled:opacity-35 lg:min-h-[88px]"
     >
-      <Icon size={24} className="shrink-0 text-strong" />
-      <span className="flex-1">{label}</span>
       <span
         aria-hidden
-        className={`flex h-7 w-7 items-center justify-center rounded-full border transition-colors duration-300 ${
-          selected ? "border-strong bg-strong text-white" : "border-fg/20"
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors duration-150 ${
+          selected ? "border-strong bg-strong text-white" : "border-fg/30"
         }`}
       >
-        {selected && <Check size={16} />}
+        <Check size={17} className={`transition-[opacity,scale] duration-150 ease-[var(--ease-out)] ${selected ? "" : "scale-75 opacity-0"}`} />
       </span>
+      <span className={`display flex-1 text-[25px] transition-colors duration-150 lg:text-[31px] ${selected ? "text-strong" : ""}`}>{label}</span>
+      {cutout && (
+        // eslint-disable-next-line @next/next/no-img-element -- recorte local já otimizado
+        <img
+          src={cutoutSrc(cutout)}
+          alt=""
+          decoding="async"
+          draggable={false}
+          className={`cutout h-14 w-14 shrink-0 transition-transform duration-200 ease-[var(--ease-out)] lg:h-[68px] lg:w-[68px] ${selected ? "" : "scale-[0.82]"}`}
+        />
+      )}
     </button>
   );
 }
-
-const primary =
-  "themed inline-flex h-14 w-full items-center justify-center gap-3 rounded-full bg-strong px-8 text-[17px] font-medium text-white shadow-[0_8px_20px_-8px_var(--strong)] disabled:cursor-not-allowed disabled:bg-strong/35 disabled:shadow-none";
-const outline =
-  "themed inline-flex h-14 w-full items-center justify-center rounded-full border border-strong/35 bg-card px-8 text-[17px] font-medium text-strong hover:border-strong/60";
 
 export function Onboarding() {
   // O Gate só renderiza o onboarding com catálogo não vazio; o herói vem do Studio (featured ou a 1ª receita).
   const HERO = useCatalog().hero!;
   const { completeOnboarding } = useApp();
   const [step, setStep] = useState(0); // 0 = boas-vindas; 1..4 = perguntas
-  // Tela realmente visível: só muda quando a anterior termina de sair (a largura do layout segue esta, sem "espremer" a saída).
-  const [shown, setShown] = useState(0);
+  const [dir, setDir] = useState(1); // avançar entra pela direita; voltar, pela esquerda
   const [diet, setDiet] = useState<DietaryPreference[]>([]);
   const [allergyText, setAllergyText] = useState("");
   const [showAllergy, setShowAllergy] = useState(false);
@@ -134,57 +139,27 @@ export function Onboarding() {
     });
   };
 
-  const next = () => setStep((s) => s + 1);
+  const go = (delta: 1 | -1) => {
+    setDir(delta);
+    setStep((s) => s + delta);
+    window.scrollTo({ top: 0 });
+  };
   const canNext = step !== 3 || time !== null;
-  const weatherStep = step === QUESTIONS;
-  const bg = paletteBackground(HERO.palette);
+  const palette = STEP_PALETTE[step] ?? HERO.palette;
 
-  const nextButton = (
-    <button type="button" onClick={next} disabled={!canNext} className={primary}>
-      {step === 0 ? "Começar" : step === 2 && goals.length === 0 ? "Pular por agora" : "Continuar"} <ArrowRight size={20} />
-    </button>
-  );
-
-  const screens: Record<number, React.ReactNode> = {
-    0: (
-      <div className="flex min-h-[calc(100dvh-4rem)] flex-col justify-center gap-6 lg:grid lg:grid-cols-[1.2fr_1fr] lg:items-center lg:gap-16">
-        <div className="-mx-8 lg:mx-0">
-          <RecipeImage recipe={HERO} />
-        </div>
-        <div className="flex flex-col gap-4">
-          <h1 className="display text-[clamp(44px,12vw,60px)] lg:text-[clamp(56px,5vw,76px)]">
-            Vamos <br />
-            nos conhecer
-          </h1>
-          <p className="max-w-[30ch] text-[18px] leading-snug text-muted">
-            Em algumas perguntas rápidas, podemos sugerir receitas que combinam com o seu dia a dia.
-          </p>
-          <div className="mt-3 lg:max-w-[400px]">{nextButton}</div>
-        </div>
-      </div>
-    ),
-    1: (
-      <div className="flex flex-col gap-6">
-        <div>
-          <h1 className="display text-[clamp(38px,10vw,48px)]">Como você costuma comer?</h1>
-          <p className="mt-3 max-w-[32ch] text-[17px] leading-snug text-muted">
-            Escolha o que faz mais sentido para você. Você pode selecionar mais de uma opção.
-          </p>
-        </div>
-        <div className="flex flex-col gap-3" role="group" aria-label="Alimentação">
-          <OptionRow icon={Leaf} label="Sem restrições" selected={diet.length === 0} onClick={() => setDiet([])} />
+  const QUESTION: Record<number, { title: string; help: React.ReactNode; body: React.ReactNode }> = {
+    1: {
+      title: "Como você costuma comer?",
+      help: "Pode escolher mais de uma opção.",
+      body: (
+        <div role="group" aria-label="Alimentação">
+          <OptionRow cutout="tomate" label="Sem restrições" selected={diet.length === 0} onClick={() => setDiet([])} />
           {DIET_OPTIONS.map((d) => (
-            <OptionRow
-              key={d.id}
-              icon={DIET_ICON[d.id]}
-              label={d.label}
-              selected={diet.includes(d.id)}
-              onClick={() => setDiet(toggle(diet, d.id))}
-            />
+            <OptionRow key={d.id} cutout={DIET_CUTOUT[d.id]} label={d.label} selected={diet.includes(d.id)} onClick={() => setDiet(toggle(diet, d.id))} />
           ))}
           {showAllergy ? (
-            <div className="rounded-[22px] border border-dashed border-fg/25 px-5 py-3">
-              <label htmlFor="ob-allergies" className="block text-sm text-muted">
+            <div className="arrive border-b border-fg/12 py-4">
+              <label htmlFor="ob-allergies" className="block text-[16px] text-muted">
                 Alergias ou ingredientes a evitar (separe por vírgula)
               </label>
               <input
@@ -193,43 +168,37 @@ export function Onboarding() {
                 value={allergyText}
                 onChange={(e) => setAllergyText(e.target.value)}
                 placeholder="amendoim, camarão…"
-                className="mt-1 min-h-11 w-full bg-transparent text-[17px] placeholder:text-muted/60 focus:outline-none"
+                className="mt-1 min-h-11 w-full bg-transparent text-[20px] placeholder:text-muted/70 focus:outline-none"
               />
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={() => setShowAllergy(true)}
-              className="flex min-h-[58px] w-full items-center gap-4 rounded-[22px] border border-dashed border-fg/25 px-5 text-left text-[17px] text-muted hover:border-strong/40"
-            >
-              <Plus size={22} /> Adicionar alergia ou restrição
+            <button type="button" onClick={() => setShowAllergy(true)} className="press flex min-h-[76px] w-full items-center gap-5 text-left text-[18px]">
+              <span className="flex h-8 w-8 items-center justify-center">
+                <Plus size={22} />
+              </span>
+              Adicionar alergia ou restrição
             </button>
           )}
         </div>
-      </div>
-    ),
-    2: (
-      <div className="flex flex-col gap-6">
-        <div>
-          <h1 className="display text-[clamp(38px,10vw,48px)]">O que importa mais para você?</h1>
-          <p className="mt-3 text-[17px] text-muted" aria-live="polite">
-            Escolha até {MAX_GOALS} prioridades.
-            {goals.length > 0 && (
-              <span className="text-strong">
-                {" "}
-                {goals.length} de {MAX_GOALS} escolhidas.
-              </span>
-            )}
-          </p>
-        </div>
-        <div className="flex flex-col gap-3" role="group" aria-label="Objetivos">
+      ),
+    },
+    2: {
+      title: "O que importa mais para você?",
+      help: (
+        <span aria-live="polite">
+          Escolha até {MAX_GOALS} prioridades.
+          {goals.length > 0 && ` ${goals.length} de ${MAX_GOALS} escolhidas.`}
+        </span>
+      ),
+      body: (
+        <div role="group" aria-label="Objetivos">
           {GOAL_OPTIONS.map((g) => {
             const selected = goals.includes(g.id);
             return (
               <OptionRow
                 key={g.id}
-                icon={GOAL_ICON[g.id]}
-                label={g.id === "quick" ? "Cozinhar rápido" : g.label}
+                cutout={GOAL_CUTOUT[g.id]}
+                label={g.label}
                 selected={selected}
                 disabled={!selected && goals.length >= MAX_GOALS}
                 onClick={() => setGoals(toggle(goals, g.id))}
@@ -237,39 +206,26 @@ export function Onboarding() {
             );
           })}
         </div>
-      </div>
-    ),
-    3: (
-      <div className="flex flex-col gap-6">
-        <div>
-          <h1 className="display text-[clamp(38px,10vw,48px)]">Quanto tempo você costuma ter?</h1>
-          <p className="mt-3 max-w-[30ch] text-[17px] leading-snug text-muted">
-            Selecione o tempo que melhor representa a sua rotina.
-          </p>
-        </div>
-        <div className="flex flex-col gap-3" role="radiogroup" aria-label="Tempo de preparo">
+      ),
+    },
+    3: {
+      title: "Quanto tempo você costuma ter?",
+      help: "O que melhor representa a sua rotina.",
+      body: (
+        <div role="radiogroup" aria-label="Tempo de preparo">
           {TIME_OPTIONS.map((t) => (
-            <OptionRow
-              key={t.value}
-              role="radio"
-              icon={Clock}
-              label={t.label}
-              selected={time === t.value}
-              onClick={() => setTime(t.value)}
-            />
+            <OptionRow key={t.value} role="radio" label={t.label} selected={time === t.value} onClick={() => setTime(t.value)} />
           ))}
         </div>
-      </div>
-    ),
-    4: (
-      <div className="flex flex-1 flex-col">
-        <h1 className="display text-[clamp(38px,10vw,48px)]">Posso considerar o clima da sua cidade?</h1>
-        <p className="mt-3 max-w-[32ch] text-[17px] leading-snug text-muted">
-          Usamos apenas sua cidade para sugerir receitas que combinam com o clima da sua região.
-        </p>
-        <div className="relative z-10 mt-6">
-          <div className="flex min-h-[64px] items-center gap-4 rounded-[22px] bg-card px-5 shadow-sm backdrop-blur-sm focus-within:ring-2 focus-within:ring-strong">
-            <Pin size={24} className="shrink-0 text-strong" />
+      ),
+    },
+    4: {
+      title: "Posso considerar o clima da sua cidade?",
+      help: "Usamos apenas a cidade, para sugerir receitas que combinam com o tempo aí.",
+      body: (
+        <div className="relative">
+          <div className="flex min-h-[76px] items-center gap-4 border-b-2 border-fg/25 focus-within:border-strong">
+            <Pin size={28} className="shrink-0 text-strong" />
             <label htmlFor="ob-city" className="sr-only">
               Sua cidade
             </label>
@@ -283,17 +239,16 @@ export function Onboarding() {
                 setPicked(null);
               }}
               placeholder="Sua cidade"
-              className="min-w-0 flex-1 bg-transparent text-[17px] placeholder:text-muted/70 focus-visible:outline-none"
+              className="display min-w-0 flex-1 bg-transparent text-[30px] placeholder:text-muted/70 focus-visible:outline-none lg:text-[38px]"
             />
-            <Pencil size={20} className="shrink-0 text-strong" />
           </div>
           {suggestions.length > 0 && !picked && (
-            <ul {...cityBox.listProps} aria-label="Cidades sugeridas" className="mt-2 divide-y divide-fg/10 overflow-hidden rounded-[18px] bg-card shadow-sm backdrop-blur-sm">
+            <ul {...cityBox.listProps} aria-label="Cidades sugeridas" className="arrive divide-y divide-fg/10">
               {suggestions.map((c, i) => (
                 <li
                   key={`${c.city}-${c.admin}-${c.country}`}
                   {...cityBox.optionProps(i)}
-                  className={`flex min-h-12 cursor-pointer items-center px-5 hover:bg-strong/5 ${cityBox.active === i ? "bg-strong/10" : ""}`}
+                  className={`flex min-h-14 cursor-pointer items-center px-3 text-[18px] hover:bg-strong/8 ${cityBox.active === i ? "bg-strong/10" : ""}`}
                 >
                   <span>
                     {c.city}
@@ -306,90 +261,107 @@ export function Onboarding() {
             </ul>
           )}
         </div>
-        <div className="relative z-10 mt-auto flex flex-col gap-3 pt-10 lg:mt-0">
-          <button type="button" onClick={() => finish(true)} disabled={!cityText.trim()} className={primary}>
-            Sim, usar minha cidade
-          </button>
-          <button type="button" onClick={() => finish(false)} className={outline}>
-            Agora não
-          </button>
-        </div>
-      </div>
-    ),
+      ),
+    },
   };
 
+  const q = QUESTION[step];
+  const backButton = (
+    <button type="button" onClick={() => go(-1)} className="btn btn-quiet press">
+      Voltar
+    </button>
+  );
+
   return (
-    <div
-      className="themed relative min-h-dvh overflow-hidden text-fg"
-      style={{ ...paletteVars(HERO.palette), background: bg }}
-    >
-      {step > 0 && step < QUESTIONS && (
-        <div aria-hidden className="hidden lg:block">
-          <FloatingLeaves corners={["tr"]} seed={`s${step}`} />
-        </div>
-      )}
-      {weatherStep && (
-        <>
-          <div aria-hidden className="absolute inset-0 bg-[radial-gradient(ellipse_at_80%_20%,rgba(255,196,120,0.55),transparent_60%)]" />
-          <Skyline />
-        </>
-      )}
+    <div className="palette themed relative isolate min-h-dvh overflow-x-clip text-fg" style={paletteVars(palette)}>
+      <AtmosphereBackground palette={palette} />
+      <div aria-hidden data-open={step > 0} className="sheet-panel themed pointer-events-none fixed inset-y-0 right-0 hidden w-[52%] bg-sheet lg:block" />
 
-      <main className={`relative mx-auto flex min-h-dvh w-full flex-col px-8 pb-8 pt-8 ${shown === 0 ? "max-w-[520px] lg:max-w-[1200px]" : "max-w-[520px] lg:pt-[12vh]"}`}>
-        {step > 0 && (
-          <div className="mb-8" aria-live="polite">
-            <div className="flex items-center justify-between text-[13px] uppercase tracking-[0.2em] text-muted">
-              <span>Onboarding</span>
-              <span>
-                {step}/{QUESTIONS}
-              </span>
-            </div>
-            <div
-              role="progressbar"
-              aria-valuemin={1}
-              aria-valuemax={QUESTIONS}
-              aria-valuenow={step}
-              className="mt-3 h-1.5 overflow-hidden rounded-full bg-strong/20"
-            >
-              <motion.div
-                className="h-full rounded-full bg-strong"
-                initial={false}
-                animate={{ width: `${(step / QUESTIONS) * 100}%` }}
-                transition={{ duration: 0.5, ease: EASE }}
-              />
-            </div>
-          </div>
-        )}
-
-        <div className={`flex flex-1 flex-col ${shown > 0 ? "lg:flex-none" : ""}`}>
-          <AnimatePresence mode="wait" initial={false} onExitComplete={() => setShown(step)}>
+      <main className="relative">
+        <AnimatePresence mode="wait" custom={dir}>
+          {!q ? (
+            /* Boas-vindas: a mesma capa da Home. */
+            <motion.div key="welcome" className="relative overflow-clip" exit={{ opacity: 0, transition: { duration: 0.2 } }}>
+              <RecipeScene recipe={HERO} entering className="absolute inset-x-0 top-[6dvh] h-[50dvh] lg:left-[39%] lg:top-0 lg:h-dvh" />
+              <div className="relative z-10 flex min-h-dvh flex-col justify-end px-[var(--gutter)] pb-[max(22px,env(safe-area-inset-bottom))] pt-[48dvh] lg:max-w-[52%] lg:pb-[8dvh] lg:pr-0 lg:pt-0">
+                <Headline text="Vamos nos conhecer" entering />
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.6, ease: EASE_OUT, delay: 0.3 }}
+                >
+                  <p className="mt-4 max-w-[32ch] text-[18px] leading-snug text-balance lg:mt-7 lg:text-[21px]">
+                    Quatro perguntas rápidas e já sugerimos algo que combina com o seu dia.
+                  </p>
+                  <button type="button" onClick={() => go(1)} className="btn btn-primary press mt-6 w-full sm:w-auto lg:mt-8">
+                    Começar <ArrowRight size={20} className="nudge" />
+                  </button>
+                </motion.div>
+              </div>
+            </motion.div>
+          ) : (
+            /* Perguntas: a mesma divisão da receita aberta — quem fala à esquerda, o que se escolhe à direita. */
             <motion.div
               key={step}
-              className={`flex flex-1 flex-col ${step > 0 ? "lg:flex-none" : ""}`}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.4, ease: EASE }}
+              custom={dir}
+              variants={{
+                enter: (d: number) => ({ opacity: 0, x: d * 28 }),
+                here: { opacity: 1, x: 0, transition: { duration: 0.4, ease: EASE_OUT } },
+                leave: (d: number) => ({ opacity: 0, x: d * -16, transition: { duration: 0.14 } }),
+              }}
+              initial="enter"
+              animate="here"
+              exit="leave"
+              className="flex min-h-dvh flex-col lg:grid lg:grid-cols-[48%_52%]"
             >
-              {screens[step]}
+              <div className="flex flex-col px-[var(--gutter)] pb-8 pt-[88px] lg:sticky lg:top-0 lg:h-dvh lg:justify-end lg:pb-[8dvh] lg:pr-[2vw]">
+                <h1 className="headline">{q.title}</h1>
+                <p className="mt-4 max-w-[32ch] text-[18px] leading-snug text-balance lg:mt-7 lg:text-[21px]">{q.help}</p>
+              </div>
+              <div className={`themed flex flex-1 flex-col justify-between bg-sheet ${step === QUESTIONS ? "lg:justify-start" : ""} px-[var(--gutter)] pb-[max(18px,env(safe-area-inset-bottom))] pt-3 lg:min-h-dvh lg:bg-transparent lg:pb-[8dvh] lg:pl-[5vw] lg:pt-[15dvh]`}>
+                {q.body}
+                <div className="sticky bottom-0 -mx-[var(--gutter)] mt-8 flex flex-wrap items-center gap-x-2 gap-y-1 bg-gradient-to-t from-sheet via-sheet/90 to-transparent px-[var(--gutter)] pb-2 pt-6 lg:mx-0 lg:bg-none lg:px-0 lg:pb-0">
+                  {step < QUESTIONS ? (
+                    <>
+                      <button type="button" onClick={() => go(1)} disabled={!canNext} className="btn btn-primary press grow sm:grow-0">
+                        {step === 2 && goals.length === 0 ? "Pular por agora" : "Continuar"} <ArrowRight size={20} className="nudge" />
+                      </button>
+                      {backButton}
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" onClick={() => finish(true)} disabled={!cityText.trim()} className="btn btn-primary press w-full sm:w-auto">
+                        Sim, usar minha cidade
+                      </button>
+                      <button type="button" onClick={() => finish(false)} className="btn btn-quiet press">
+                        Agora não
+                      </button>
+                      {backButton}
+                    </>
+                  )}
+                </div>
+              </div>
             </motion.div>
-          </AnimatePresence>
-        </div>
-
-        {step > 0 && step < QUESTIONS && (
-          <div className="relative z-10 mt-8 flex flex-col gap-2">
-            {nextButton}
-            <button type="button" onClick={() => setStep((s) => s - 1)} className="min-h-11 text-[15px] text-muted hover:text-fg">
-              Voltar
-            </button>
-          </div>
-        )}
-        {weatherStep && (
-          <button type="button" onClick={() => setStep((s) => s - 1)} className="relative z-10 mt-2 min-h-11 text-[15px] text-muted hover:text-fg">
-            Voltar
-          </button>
-        )}
+          )}
+        </AnimatePresence>
       </main>
+
+      {step > 0 && (
+        <div
+          role="progressbar"
+          aria-label="Progresso das perguntas"
+          aria-valuemin={1}
+          aria-valuemax={QUESTIONS}
+          aria-valuenow={step}
+          className="absolute left-[var(--gutter)] top-[max(28px,env(safe-area-inset-top))] flex gap-1.5 lg:fixed lg:top-9"
+        >
+          {Array.from({ length: QUESTIONS }, (_, i) => (
+            <span key={i} className="block h-1 w-12 overflow-hidden rounded-full bg-fg/18">
+              <span className={`block h-full origin-left rounded-full bg-fg transition-transform duration-300 ease-[var(--ease-out)] ${i < step ? "" : "scale-x-0"}`} />
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

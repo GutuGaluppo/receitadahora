@@ -10,8 +10,8 @@ import { Turnstile, turnstileEnabled } from "./Turnstile";
 type Mode = "idle" | "signin" | "signup" | "forgot";
 
 const field = "themed h-12 w-full rounded-2xl border border-fg/15 bg-white/60 px-4 text-[16px] outline-none focus:border-strong";
-const primary = "themed inline-flex h-12 w-full items-center justify-center rounded-full bg-strong px-6 text-[16px] font-medium text-white disabled:opacity-50";
-const outline = "themed inline-flex h-12 w-full items-center justify-center rounded-full border border-strong/35 px-6 text-[16px] font-medium text-strong hover:bg-strong/5";
+const primary = "press inline-flex h-12 w-full items-center justify-center rounded-full bg-strong px-6 text-[16px] font-medium text-white disabled:opacity-50";
+const outline = "press inline-flex h-12 w-full items-center justify-center rounded-full border border-strong/35 px-6 text-[16px] font-medium text-strong hover:bg-strong/5";
 
 /** Conta: entrar, criar, recuperar senha, Google; com sessão: sair, exportar, apagar histórico/conta. Some quando o Supabase não está configurado. */
 export function AccountPanel() {

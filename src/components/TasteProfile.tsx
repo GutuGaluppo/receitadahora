@@ -33,23 +33,23 @@ function Row({
 }) {
   const open = openId === id;
   return (
-    <div className="rounded-2xl border border-fg/10 bg-white/30">
+    <div className="border-b border-fg/10">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={`panel-${id}`}
         onClick={() => setOpenId(open ? null : id)}
-        className="themed flex min-h-[76px] w-full items-center gap-5 px-5 py-3 text-left"
+        className="press flex min-h-[84px] w-full items-center gap-5 py-3 text-left"
       >
         <Icon size={30} className="shrink-0 text-strong" />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="display text-[21px] leading-tight">{title}</span>
-          <span className="truncate text-[15px] text-muted">{summary.charAt(0).toUpperCase() + summary.slice(1)}</span>
+          <span className="display text-[24px] leading-tight">{title}</span>
+          <span className="truncate text-[16px] text-muted">{summary.charAt(0).toUpperCase() + summary.slice(1)}</span>
         </span>
-        <ChevronRight size={20} className={`shrink-0 text-strong transition-transform duration-300 ${open ? "rotate-90" : ""}`} />
+        <ChevronRight size={20} className={`shrink-0 text-strong transition-transform duration-200 ease-[var(--ease-out)] ${open ? "rotate-90" : ""}`} />
       </button>
       {open && (
-        <div id={`panel-${id}`} className="px-5 pb-5">
+        <div id={`panel-${id}`} className="arrive pb-6">
           {children}
         </div>
       )}
@@ -113,7 +113,7 @@ export function TasteProfile() {
         Ajuste suas preferências para que as sugestões combinem ainda mais com a sua rotina. Salva sozinho.
       </p>
 
-      <div className="space-y-3">
+      <div>
         <Row id="diet" title="Alimentação" Icon={Leaf} summary={dietSummary} openId={openId} setOpenId={setOpenId}>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Alimentação">
             <Chip
@@ -188,7 +188,7 @@ export function TasteProfile() {
                 role="radio"
                 aria-checked={profile.usualPrepTime === t.value}
                 onClick={() => updateProfile({ usualPrepTime: t.value })}
-                className={`themed min-h-11 rounded-full border-[1.5px] px-4 text-[15px] transition-colors duration-300 ${
+                className={`press min-h-11 rounded-full border-[1.5px] px-4 text-[16px] ${
                   profile.usualPrepTime === t.value
                     ? "border-strong bg-strong text-white"
                     : "border-strong/35 hover:border-strong"
@@ -242,7 +242,7 @@ export function TasteProfile() {
               type="button"
               aria-label="Menos uma pessoa"
               onClick={() => updateProfile({ householdSize: Math.max(1, profile.householdSize - 1) })}
-              className="themed h-11 w-11 rounded-full border border-strong/35 text-lg"
+              className="press h-11 w-11 rounded-full border border-strong/35 text-lg"
             >
               −
             </button>
@@ -253,7 +253,7 @@ export function TasteProfile() {
               type="button"
               aria-label="Mais uma pessoa"
               onClick={() => updateProfile({ householdSize: Math.min(5, profile.householdSize + 1) })}
-              className="themed h-11 w-11 rounded-full border border-strong/35 text-lg"
+              className="press h-11 w-11 rounded-full border border-strong/35 text-lg"
             >
               +
             </button>

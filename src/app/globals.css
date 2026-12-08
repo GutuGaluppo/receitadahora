@@ -8,8 +8,11 @@
   --strong: #b5412a;
   --fg: #1b1411;
   --muted: #5f5249;
-  --card: rgba(252, 244, 234, 0.92);
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  /* margem lateral única: título, barra e folha alinham na mesma linha */
+  --gutter: clamp(22px, 4vw, 72px);
 }
 
 @theme inline {
@@ -19,17 +22,23 @@
   --color-strong: var(--strong);
   --color-fg: var(--fg);
   --color-muted: var(--muted);
-  --color-card: var(--card);
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --color-sheet: var(--sheet);
+  --color-card: var(--sheet);
+  --font-sans: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-newsreader), ui-serif, Georgia, serif;
 }
 
+/* Papel da folha: sempre claro, puxado de leve para a cor da receita. Recalculado em cada escopo de paleta. */
+:root,
+.palette {
+  --sheet: color-mix(in oklab, var(--bg) 22%, #fffdf9);
+}
+
 html {
-  background: var(--bg);
+  background: var(--bg2);
 }
 
 body {
-  background: var(--bg);
   color: var(--fg);
   font-family: var(--font-sans);
   font-size: 16px;
@@ -37,53 +46,187 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Títulos editoriais: serifa de alto contraste, apertada. */
-.display {
-  font-family: var(--font-newsreader), ui-serif, Georgia, serif;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  line-height: 1.04;
-  font-optical-sizing: auto;
-}
-
 button {
   cursor: pointer;
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: var(--strong);
+  color: #fff;
 }
 
 :focus-visible {
-  outline: 2px solid var(--strong);
+  outline: 2px solid currentColor;
   outline-offset: 3px;
-  border-radius: 8px;
 }
 
-.themed {
-  transition:
-    color 600ms var(--ease),
-    background-color 600ms var(--ease),
-    border-color 600ms var(--ease);
+/* Em camada: as utilitárias do Tailwind continuam podendo sobrescrever (fora de camada, anulavam as transitions). */
+@layer components {
+  .display {
+    font-family: var(--font-newsreader), ui-serif, Georgia, serif;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    line-height: 1.04;
+    font-optical-sizing: auto;
+  }
+
+  /* Título de capa. Cresce com a menor folga (largura ou altura) para nunca empurrar os botões para fora. */
+  .headline {
+    font-family: var(--font-newsreader), ui-serif, Georgia, serif;
+    font-weight: 450;
+    font-size: clamp(42px, min(12.6vw, 7.4dvh), 72px);
+    letter-spacing: -0.038em;
+    line-height: 0.92;
+    font-optical-sizing: auto;
+    text-wrap: balance;
+  }
+  @media (min-width: 1024px) {
+    .headline {
+      font-size: clamp(52px, min(6.7vw, 12dvh), 132px);
+    }
+  }
+
+  .themed {
+    transition:
+      color 600ms var(--ease-out),
+      background-color 600ms var(--ease-out),
+      border-color 600ms var(--ease-out);
+  }
+
+  /* Tudo que se aperta responde ao dedo. */
+  .press {
+    transition:
+      transform 160ms var(--ease-out),
+      color 200ms ease,
+      background-color 200ms ease,
+      border-color 200ms ease,
+      opacity 200ms ease;
+  }
+  .press:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .btn {
+    display: inline-flex;
+    min-height: 56px;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    border-radius: 999px;
+    padding-inline: 30px;
+    font-size: 17px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .btn-primary {
+    background: var(--strong);
+    color: #fff;
+  }
+  .btn-primary:focus-visible {
+    outline-color: var(--strong);
+  }
+  .btn-saved {
+    background: color-mix(in oklab, var(--strong) 14%, var(--sheet));
+    color: var(--strong);
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+  .btn-quiet {
+    padding-inline: 18px;
+    color: var(--fg);
+  }
+  .btn .nudge {
+    transition: transform 200ms var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .btn-primary:hover:not(:disabled) {
+      background: color-mix(in oklab, var(--strong) 88%, #000);
+    }
+    .btn-quiet:hover {
+      background: color-mix(in oklab, var(--fg) 8%, transparent);
+    }
+    .btn:hover .nudge {
+      transform: translateX(4px);
+    }
+  }
+
+  /* Objeto fotografado: a sombra acompanha o recorte. */
+  .cutout {
+    object-fit: contain;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+  .cutout-lit {
+    filter: drop-shadow(0 22px 22px rgb(60 28 10 / 0.2));
+  }
+
+  /* Foto com fundo (vinda do Studio): a borda se dissolve na cor. */
+  .feather {
+    -webkit-mask-image: radial-gradient(ellipse closest-side at 50% 50%, #000 58%, transparent 100%);
+    mask-image: radial-gradient(ellipse closest-side at 50% 50%, #000 58%, transparent 100%);
+  }
+
+  /* Folha de papel (desktop): metade direita da tela. Transition, e não keyframe: dá para reverter no meio. */
+  .sheet-panel {
+    clip-path: inset(0 0 0 100%);
+    transition: clip-path 280ms var(--ease-drawer);
+  }
+  .sheet-panel[data-open="true"] {
+    clip-path: inset(0);
+    transition: clip-path 520ms var(--ease-drawer);
+  }
+
+  /* Conteúdo que chega junto com a folha: só opacidade, sem mover o alvo dos objetos que voam até aqui. */
+  .arrive {
+    transition: opacity 320ms ease 140ms;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  /* Risco do ingrediente separado: desenhado, não ligado. */
+  .strike {
+    background: linear-gradient(currentColor, currentColor) no-repeat 0 56% / 0% 1.5px;
+    transition:
+      background-size 240ms var(--ease-out),
+      opacity 200ms ease;
+  }
+  .strike[data-on="true"] {
+    background-size: 100% 1.5px;
+    opacity: 0.5;
+  }
+
+  .splash {
+    animation: splash 500ms var(--ease-out) 250ms both;
+  }
 }
 
-.lib-icon {
-  transition: filter 200ms ease, background-color 200ms ease;
-}
-.lib-icon:hover {
-  filter: brightness(1.12);
-}
-
-/* A foto recortada se dissolve no fundo (bordas suaves, sem bloco retangular). */
-.feather {
-  -webkit-mask-image: radial-gradient(ellipse closest-side at 50% 50%, #000 58%, transparent 100%);
-  mask-image: radial-gradient(ellipse closest-side at 50% 50%, #000 58%, transparent 100%);
+@keyframes splash {
+  from {
+    opacity: 0;
+  }
 }
 
+/* Movimento reduzido: sai o deslocamento, fica a opacidade. (O Motion segue a mesma regra via MotionConfig.) */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  .press:active:not(:disabled),
+  .btn:hover .nudge {
+    transform: none;
+  }
+  .sheet-panel,
+  .sheet-panel[data-open="true"] {
+    clip-path: none;
+    opacity: 0;
+    transition: opacity 200ms ease;
+  }
+  .sheet-panel[data-open="true"] {
+    opacity: 1;
+  }
+  .strike {
+    transition-duration: 0ms;
   }
 }

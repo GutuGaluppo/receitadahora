@@ -1,43 +1,59 @@
 /**
- * Foto recortada (PNG com fundo transparente) de cada ingrediente em /public/ingredients.
+ * Recorte (WebP transparente, /public/cutouts) de cada ingrediente. Gerado por scripts/optimize-cutouts.mjs.
  * Casa o nome livre da receita ("Peito de frango", "Leite de coco") com um arquivo;
- * sem correspondência devolve `null` e a linha segue com o marcador de texto.
+ * sem correspondência devolve `null` e a linha segue só com texto.
  */
 
 const FILES = new Set([
-  "abacate", "abobora", "abobrinha", "alecrim", "alface", "alho-poro", "alho", "amido-milho",
-  "arroz-2", "arroz-arborio", "arroz", "aveia", "azeite-2", "azeite", "batata-doce", "batata",
-  "berinjela", "brocolis", "cacau-nibs", "cacau-po", "camarao", "canela", "carne-bovina",
-  "carne-desfiada", "cebola-amarela", "cebola-roxa", "cebola", "cenoura", "coentro-2", "coentro",
-  "cogumelo", "cominho", "couve", "creme-de-leite", "cuscuz", "ervas", "ervilha-torta", "ervilha",
-  "espaguete", "espinafre", "extrato-tomate", "farinha-trigo", "feijao-carioca", "feijao-preto",
-  "frango", "gengibre", "granola", "grao-de-bico", "iogurte-natural", "leite-coco", "leite",
-  "limao-2", "limao", "linguica", "maca", "macarrao", "mandioca", "manjericao", "manteiga",
-  "mel-pote-2", "mel-pote", "mel", "melado", "milho", "molho-shoyu", "molho-tomate", "morango",
-  "mostarda", "mussarela", "nhoque", "oleo-gergelim", "oleo", "ovos", "pao-integral", "parmesao",
-  "pasta-amendoim-pote", "pasta-amendoim", "peito-de-frango", "peixe-branco", "pepino",
-  "pimenta-calabresa-pote-2", "pimenta-calabresa-pote-3", "pimenta-calabresa-pote",
-  "pimenta-calabresa", "pimentao-verde", "pimentao-vermelho", "queijo-branco", "queijo-minas",
-  "queijo-ralado", "queijo", "quinoa", "repolho-roxo", "repolho", "requeijao", "ricota-barra",
-  "ricota", "salmao", "salsinha", "salvia", "tagliatelle", "tahine-pote-2", "tahine-pote", "tahine",
-  "tilapia", "tomate", "tortilhas-2", "tortilhas",
+  "abacate", "abobora", "abobrinha", "acucar", "agua", "alecrim", "alface", "alho", "alho-poro", "amido-milho",
+  "arroz", "arroz-2", "arroz-arborio", "aveia", "azeite", "azeite-2", "banana", "batata", "batata-doce",
+  "berinjela", "brocolis", "cacau-nibs", "cacau-po", "caldo-legumes", "camarao", "canela", "carne-bovina",
+  "carne-cubos", "carne-desfiada", "carne-desfiada-2", "cebola", "cebola-amarela", "cebola-roxa", "cenoura",
+  "coentro", "coentro-2", "cogumelo", "cogumelos-mistos", "cogumelos-variados", "cominho", "couve",
+  "creme-de-leite", "curcuma", "cuscuz", "ervas", "ervilha", "ervilha-torta", "espaguete", "espinafre",
+  "extrato-tomate", "farinha-trigo", "feijao-carioca", "feijao-molho", "feijao-preto", "frango", "fuba",
+  "gengibre", "gotas-chocolate", "granola", "grao-de-bico", "iogurte-natural", "leite", "leite-2", "leite-coco",
+  "leite-soja", "limao", "limao-2", "linguica", "maca", "macarrao", "mandioca", "manga", "manjericao", "manteiga",
+  "mel", "mel-3", "mel-pote", "mel-pote-2", "melado", "milho", "molho-shoyu", "molho-tomate", "morango",
+  "mostarda", "mussarela", "nhoque", "oleo", "oleo-gergelim", "ovos", "pao-integral", "parmesao", "pasta-amendoim",
+  "pasta-amendoim-pote", "peito-de-frango", "peixe-branco", "peixe-posta", "pepino", "pimenta-calabresa",
+  "pimenta-calabresa-pote", "pimenta-calabresa-pote-2", "pimenta-calabresa-pote-3", "pimenta-do-reino",
+  "pimentao-verde", "pimentao-vermelho", "queijo", "queijo-branco", "queijo-minas", "queijo-ralado", "quinoa",
+  "repolho", "repolho-roxo", "requeijao", "ricota", "ricota-barra", "sal-grosso", "salmao", "salsinha", "salvia",
+  "tagliatelle", "tahine", "tahine-pote", "tahine-pote-2", "tilapia", "tomate", "tortilhas", "tortilhas-2",
 ]);
 
 /** Nomes que não casam com o arquivo pelo prefixo. */
 const ALIAS: Record<string, string> = {
-  ovo: "ovos",
+  acem: "carne-cubos",
+  "bebida-vegetal": "leite-soja",
+  "carne-seca": "carne-desfiada-2",
+  cogumelos: "cogumelos-mistos",
+  curry: "curcuma",
+  feijao: "feijao-molho",
+  "file-de-tilapia": "tilapia",
+  "flocao-de-milho": "fuba",
+  "folhas-de-salvia": "salvia",
   "leite-de-coco": "leite-coco",
   "limao-siciliano": "limao-2",
+  massa: "tagliatelle",
+  mucarela: "mussarela",
+  "nibs-de-cacau": "cacau-nibs",
+  ovo: "ovos",
+  pimentao: "pimentao-vermelho",
+  "posta-de-peixe": "peixe-posta",
+  sal: "sal-grosso",
+  shoyu: "molho-shoyu",
   "tortilha-de-trigo": "tortilhas",
   "tortilhas-de-milho": "tortilhas-2",
 };
 
 const STOP = new Set(["de", "do", "da", "em", "com", "a", "e", "ou", "ralado", "cozido", "cozida", "picado", "picada"]);
 
-function slugify(text: string): string {
+export function slugify(text: string): string {
   return text
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/\(.*?\)/g, " ")
     .replace(/[^a-z0-9]+/g, " ")
@@ -45,24 +61,26 @@ function slugify(text: string): string {
     .replace(/\s+/g, "-");
 }
 
-/** "Peito de frango" → /ingredients/ingredient-peito-de-frango.png (ou o prefixo que existir). */
-export function ingredientImage(item: string): string | null {
-  const slug = slugify(item);
-  if (!slug) return null;
-  const aliased = ALIAS[slug];
-  if (aliased && FILES.has(aliased)) return `/ingredients/ingredient-${aliased}.png`;
-  if (FILES.has(slug)) return `/ingredients/ingredient-${slug}.png`;
+function lookup(candidate: string): string | null {
+  for (const c of [candidate, candidate.replace(/s$/, "")]) {
+    const hit = ALIAS[c] ?? c;
+    if (FILES.has(hit)) return hit;
+  }
+  return null;
+}
 
-  // tenta prefixos das palavras, do mais específico ao mais geral: "Grão-de-bico cozido" → grão-de-bico,
-  // "Limão siciliano" → limão. Primeiro com todas as palavras, depois sem as de ligação.
-  const words = slug.split("-").filter(Boolean);
-  const content = words.filter((w) => !STOP.has(w));
-  for (const list of [words, content]) {
+/** "Peito de frango" → "peito-de-frango" (ou o prefixo que existir). */
+export function ingredientCutout(item: string): string | null {
+  const words = slugify(item).split("-").filter(Boolean);
+  // do mais específico ao mais geral: "Grão-de-bico cozido" → grão-de-bico, "Limão siciliano" → limão.
+  // Primeiro com todas as palavras, depois sem as de ligação.
+  for (const list of [words, words.filter((w) => !STOP.has(w))]) {
     for (let n = list.length; n > 0; n--) {
-      const candidate = list.slice(0, n).join("-");
-      const hit = ALIAS[candidate] ?? candidate;
-      if (FILES.has(hit)) return `/ingredients/ingredient-${hit}.png`;
+      const hit = lookup(list.slice(0, n).join("-"));
+      if (hit) return hit;
     }
   }
   return null;
 }
+
+export const cutoutSrc = (name: string) => `/cutouts/${name}.webp`;

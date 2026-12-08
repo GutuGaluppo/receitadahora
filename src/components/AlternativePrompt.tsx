@@ -1,39 +1,27 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion, type PanInfo } from "framer-motion";
 import { useEffect, useRef, type KeyboardEvent } from "react";
-import { Bolt, Heart, Leaf, Shuffle } from "./icons";
+import { SHEET_IN, SHEET_OUT } from "@/lib/motion";
+import { ArrowRight } from "./icons";
 import type { Intent } from "@/types";
 
-const OPTIONS: { id: Intent; label: string; Icon: typeof Bolt }[] = [
-  { id: "faster", label: "Mais rápido", Icon: Bolt },
-  { id: "lighter", label: "Mais leve", Icon: Leaf },
-  { id: "comfort", label: "Algo reconfortante", Icon: Heart },
-  { id: "surprise", label: "Surpreenda-me", Icon: Shuffle },
+const OPTIONS: { id: Intent; label: string }[] = [
+  { id: "faster", label: "Mais rápido" },
+  { id: "lighter", label: "Mais leve" },
+  { id: "comfort", label: "Algo reconfortante" },
+  { id: "surprise", label: "Surpreenda-me" },
 ];
 
-const EASE = [0.22, 1, 0.36, 1] as const;
-
-/**
- * Bottom sheet (mobile) / cartão flutuante (desktop). A foto continua visível
- * atrás, levemente escurecida — não é um modal pesado.
- */
-export function AlternativePrompt({
-  onChoose,
-  onCancel,
-  isDesktop,
-}: {
-  onChoose: (intent: Intent) => void;
-  onCancel: () => void;
-  isDesktop: boolean;
-}) {
+/** Faixa que sobe do rodapé na cor forte da receita. A cena continua visível acima; arrastar para baixo fecha. */
+export function AlternativePrompt({ onChoose, onCancel }: { onChoose: (intent: Intent) => void; onCancel: () => void }) {
   const panelRef = useRef<HTMLDivElement>(null);
 
   // Foco entra na primeira opção e volta para quem abriu ao fechar.
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
-    panelRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
-    return () => opener?.focus?.();
+    panelRef.current?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+    return () => opener?.focus?.({ preventScroll: true });
   }, []);
 
   // Tab circula dentro do painel (é um diálogo modal).
@@ -51,14 +39,18 @@ export function AlternativePrompt({
     }
   };
 
+  // Distância OU velocidade: um peteleco curto também fecha.
+  const onDragEnd = (_: unknown, { offset, velocity }: PanInfo) => {
+    if (offset.y > 120 || velocity.y > 500) onCancel();
+  };
+
   return (
     <>
       <motion.div
-        className="fixed inset-0 z-40 bg-black/25"
+        className="fixed inset-0 z-40 bg-black/30"
         initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.3 }}
+        animate={{ opacity: 1, transition: SHEET_IN }}
+        exit={{ opacity: 0, transition: SHEET_OUT }}
         onClick={onCancel}
         aria-hidden
       />
@@ -68,41 +60,42 @@ export function AlternativePrompt({
         aria-labelledby="alt-title"
         ref={panelRef}
         onKeyDown={trapTab}
-        className={`themed fixed z-50 bg-card px-6 pb-8 pt-4 shadow-[0_-12px_40px_-12px_rgba(60,30,10,0.3)] backdrop-blur-md ${
-          isDesktop
-            ? "left-1/2 top-1/2 w-[440px] rounded-3xl pt-8"
-            : "inset-x-0 bottom-0 rounded-t-[28px]"
-        }`}
-        initial={isDesktop ? { opacity: 0, x: "-50%", y: "-46%" } : { y: "100%" }}
-        animate={isDesktop ? { opacity: 1, x: "-50%", y: "-50%" } : { y: 0 }}
-        exit={isDesktop ? { opacity: 0, x: "-50%", y: "-46%" } : { y: "100%" }}
-        transition={{ duration: 0.45, ease: EASE }}
+        drag="y"
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0, bottom: 0.7 }}
+        onDragEnd={onDragEnd}
+        className="themed fixed inset-x-0 bottom-0 z-50 touch-none bg-strong px-[var(--gutter)] pb-[max(20px,env(safe-area-inset-bottom))] pt-3 text-white lg:pb-[6dvh] lg:pt-[7dvh]"
+        initial={{ y: "100%" }}
+        animate={{ y: 0, transition: SHEET_IN }}
+        exit={{ y: "100%", transition: SHEET_OUT }}
       >
-        {!isDesktop && <div aria-hidden className="mx-auto mb-5 h-1 w-10 rounded-full bg-fg/15" />}
-        <h2 id="alt-title" className="mb-4 text-[19px] font-medium">
-          O que você prefere agora?
-        </h2>
-        <ul className="space-y-2.5">
-          {OPTIONS.map(({ id, label, Icon }) => (
-            <li key={id}>
-              <button
-                type="button"
-                onClick={() => onChoose(id)}
-                className="themed flex min-h-14 w-full items-center gap-4 rounded-2xl bg-accent/10 px-5 text-left text-[16px] transition-colors hover:bg-accent/20"
-              >
-                <Icon size={20} className="text-strong" />
-                {label}
-              </button>
-            </li>
-          ))}
-        </ul>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="mx-auto mt-3 block min-h-11 px-4 text-[15px] text-muted hover:text-fg"
-        >
-          Voltar
-        </button>
+        {/* Cobre o vão sob a faixa se ela for puxada para cima. */}
+        <div aria-hidden className="absolute inset-x-0 top-full h-40 bg-inherit" />
+        <div aria-hidden className="mx-auto mb-6 h-1 w-10 rounded-full bg-white/40 lg:hidden" />
+        <div className="lg:grid lg:grid-cols-[46%_54%]">
+          <h2 id="alt-title" className="display mb-4 max-w-[12ch] text-[32px] lg:mb-0 lg:text-[clamp(40px,4.4vw,72px)] lg:leading-[0.96]">
+            O que você prefere agora?
+          </h2>
+          <div>
+            <ul>
+              {OPTIONS.map(({ id, label }) => (
+                <li key={id} className="border-t border-white/20">
+                  <button
+                    type="button"
+                    onClick={() => onChoose(id)}
+                    className="press group flex min-h-[60px] w-full items-center justify-between text-left text-[20px] font-medium lg:min-h-[72px] lg:text-[24px]"
+                  >
+                    <span className="transition-transform duration-200 ease-[var(--ease-out)] group-hover:[@media(hover:hover)]:translate-x-2">{label}</span>
+                    <ArrowRight size={22} className="opacity-60 transition-opacity duration-200 group-hover:opacity-100" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button type="button" onClick={onCancel} className="press mt-2 min-h-11 text-[16px] text-white/85 underline-offset-4 hover:underline">
+              Voltar
+            </button>
+          </div>
+        </div>
       </motion.div>
     </>
   );
