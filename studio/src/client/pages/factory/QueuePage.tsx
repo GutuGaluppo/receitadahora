@@ -15,7 +15,7 @@ export function QueuePage() {
 
   return (
     <>
-      <PageHeader title="Factory" subtitle="Fila: o que está rodando, falhou ou aguarda uma decisão. Nada é repetido automaticamente." />
+      <PageHeader eyebrow="Linha de produção editorial" title="Factory" subtitle="Fila: o que está rodando, falhou ou aguarda uma decisão. Nada é repetido automaticamente." />
       <FactoryTabs />
       {error ? <ErrorState message={error.message} onRetry={reload} /> : loading && !data ? <Loading /> : (
         <JobTable jobs={data?.items ?? []} onChanged={reload} empty={<NoJobs text="A fila está vazia." />} />

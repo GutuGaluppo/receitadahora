@@ -166,12 +166,13 @@ export function RecipePage() {
     <>
       <PageHeader
         title={isNew ? "Nova receita" : f.name || "Receita"}
-        subtitle={<><Link to="/receitas" className="underline underline-offset-4">Receitas</Link>{d?.batch && <> · Lote #{String(d.batch.number).padStart(3, "0")}</>}{d && <> · atualizada {fmtDate(d.updated_at)}</>}</>}
+        eyebrow={<><Link to="/receitas" className="link">Receitas</Link>{d?.batch && <> · <Link to={`/lotes/${d.batch.id}`} className="link">Lote #{String(d.batch.number).padStart(3, "0")}</Link></>}</>}
+        subtitle={d ? <span className="text-[14px] text-zinc-500">{d.category || "Sem categoria"} · atualizada {fmtDate(d.updated_at)}{dirty && <span className="ml-2 inline-flex items-center gap-1.5 text-amber-700"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-amber-600" />alterações não salvas</span>}</span> : undefined}
         actions={<>{d && <StatusBadge status={d.status} />}<Button variant="primary" disabled={saving || (!isNew && !dirty)} onClick={() => save()}>{saving ? "Salvando…" : isNew ? "Criar receita" : "Salvar"}</Button></>}
       />
 
       {dups.length > 0 && isNew && (
-        <div role="alert" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900">
+        <div role="alert" className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
           <p className="font-medium">Possível duplicidade</p>
           <ul className="mt-1 list-inside list-disc">
             {dups.map((x) => <li key={x.id}><Link className="underline" to={`/receitas/${x.id}`} target="_blank">{x.name}</Link> — similaridade {x.level === "high" ? "alta" : "média"} ({x.reasons.join(", ") || "parecida"})</li>)}
@@ -179,8 +180,8 @@ export function RecipePage() {
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
-        <div className="space-y-4">
+      <div className="grid gap-5 lg:grid-cols-[1fr_400px]">
+        <div className="space-y-5">
           <Card title="Informações">
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Nome"><input className={inputCls} value={f.name} onChange={(e) => setField("name", e.target.value)} /></Field>
@@ -208,13 +209,13 @@ export function RecipePage() {
           </Card>
 
           <Card title="Ingredientes" actions={<Button onClick={() => { setRows((r) => [...r, newRow()]); touch(); }}>Adicionar</Button>}>
-            {missingRows > 0 && <p className="mb-3 rounded-md bg-amber-50 p-2 text-amber-900">! {missingRows} {missingRows === 1 ? "ingrediente sem imagem aprovada" : "ingredientes sem imagem aprovada"} — a receita não pode ser publicada.</p>}
+            {missingRows > 0 && <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2.5 text-amber-900">! {missingRows} {missingRows === 1 ? "ingrediente sem imagem aprovada" : "ingredientes sem imagem aprovada"} — a receita não pode ser publicada.</p>}
             <div className="space-y-2">
               <div className="hidden grid-cols-[1.6fr_70px_110px_1fr_150px_32px] gap-2 px-1 text-xs text-zinc-500 md:grid">
                 <span>Nome</span><span>Qtd.</span><span>Unidade</span><span>Nota</span><span>Asset</span><span />
               </div>
               {rows.map((r) => (
-                <div key={r.key} className="rounded-md border border-zinc-100 p-2 md:border-0 md:p-0">
+                <div key={r.key} className="rounded-xl border border-[var(--line)] p-2 md:border-0 md:p-0">
                   <div className="grid grid-cols-2 items-center gap-2 md:grid-cols-[1.6fr_70px_110px_1fr_150px_32px]">
                     <input aria-label="Nome do ingrediente" className={`${inputCls} col-span-2 md:col-span-1`} value={r.name} placeholder="Ingrediente" readOnly={!!r.ingredient_id && !isNew && !!r.slug} onChange={(e) => patchRow(r.key, { name: e.target.value, ingredient_id: undefined, create: undefined, match: undefined, asset: undefined })} />
                     <input aria-label="Quantidade" className={inputCls} value={r.quantity} placeholder="1/2" onChange={(e) => patchRow(r.key, { quantity: e.target.value })} />
@@ -230,10 +231,10 @@ export function RecipePage() {
                         : r.match?.kind === "none" || r.create ? <span className="text-amber-700">+ novo · sem asset</span>
                         : r.match?.kind === "possible" ? <span className="font-medium text-amber-800">? decida abaixo</span> : null}
                     </div>
-                    <button type="button" aria-label={`Remover ${r.name || "ingrediente"}`} className="h-8 w-8 rounded-md text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700" onClick={() => { setRows((x) => x.filter((y) => y.key !== r.key)); touch(); }}>✕</button>
+                    <button type="button" aria-label={`Remover ${r.name || "ingrediente"}`} className="press h-8 w-8 rounded-full text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700" onClick={() => { setRows((x) => x.filter((y) => y.key !== r.key)); touch(); }}>✕</button>
                   </div>
                   {r.match?.kind === "possible" && !r.ingredient_id && !r.create && (
-                    <div role="group" aria-label={`Possível correspondência para ${r.name}`} className="mt-2 rounded-md bg-amber-50 p-2 text-amber-900">
+                    <div role="group" aria-label={`Possível correspondência para ${r.name}`} className="mt-2 rounded-xl bg-amber-50 px-3 py-2.5 text-amber-900">
                       <p className="text-sm">Possível correspondência encontrada: <strong>{r.name}</strong> → <strong>{r.match.candidates[0].name}</strong></p>
                       <div className="mt-2 flex flex-wrap gap-2">
                         {r.match.candidates.map((c) => <Button key={c.id} onClick={() => patchRow(r.key, { ingredient_id: c.id, name: r.name })}>Usar existente: {c.name}</Button>)}
@@ -249,7 +250,7 @@ export function RecipePage() {
         </div>
 
         {!isNew && d && (
-          <div className="space-y-4">
+          <div className="space-y-5">
             <Card title="Imagem principal">
               {hero ? (
                 <>
@@ -308,7 +309,7 @@ export function RecipePage() {
               <div className="flex items-center gap-2"><StatusBadge status={d.status} />{d.published_at && <span className="text-xs text-zinc-500">desde {fmtDate(d.published_at)}</span>}</div>
               {d.reject_reason && <p className="mt-2 text-red-700">Motivo da rejeição: {d.reject_reason}</p>}
               {d.status !== "published" && d.publish_blockers.filter((b) => !(b.code === "not_approved" && d.status === "review")).length > 0 && (
-                <div className="mt-3 rounded-md bg-zinc-50 p-3">
+                <div className="mt-3 rounded-xl bg-zinc-50 p-3.5">
                   <p className="mb-1 text-xs font-medium text-zinc-600">Antes de publicar</p>
                   <ul className="space-y-1 text-sm">
                     {d.publish_blockers.map((b) => (
@@ -363,7 +364,7 @@ export function RecipePage() {
       {/* prompt */}
       <ConfirmDialog open={!!prompt} title="Prompt oficial de imagem" confirmLabel="Copiar prompt" cancelLabel="Fechar" onCancel={() => setPrompt(null)}
         onConfirm={() => { navigator.clipboard?.writeText(`${prompt?.prompt}\n\nNegative prompt: ${prompt?.negative}`); toast.ok("Prompt copiado"); }}>
-        <textarea readOnly className="h-64 w-full rounded-md border border-zinc-300 bg-zinc-50 p-2 font-mono text-xs" value={`${prompt?.prompt ?? ""}\n\nNegative prompt:\n${prompt?.negative ?? ""}`} />
+        <textarea readOnly className="h-64 w-full rounded-xl border border-[var(--line-strong)] bg-zinc-50 p-3 font-mono text-xs" value={`${prompt?.prompt ?? ""}\n\nNegative prompt:\n${prompt?.negative ?? ""}`} />
         <p className="mt-2 text-xs">Gere a imagem com este prompt e use “Substituir” para enviá-la. O Studio não publica nada automaticamente.</p>
       </ConfirmDialog>
     </>

@@ -3,7 +3,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api, useApi, type RecipeStatus } from "../api";
 import { AssetPreview, UploadButton } from "../components/assets";
 import { useToast } from "../components/toast";
-import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, Field, Loading, PageHeader, StatusBadge, inputCls } from "../components/ui";
+import { IconCheck, IconX } from "../components/icons";
+import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, Field, Loading, PageHeader, Segmented, StatusBadge, inputCls } from "../components/ui";
 
 type Item =
   | { kind: "recipe"; id: string; name: string; status: RecipeStatus; preview_url: string | null; issue: string }
@@ -25,64 +26,79 @@ export function ReviewPage() {
   const toast = useToast();
   const [reject, setReject] = useState<Item | null>(null);
   const [reason, setReason] = useState("");
+  // itens decididos saem da lista antes do recarregamento: os vizinhos sobem no mesmo gesto
+  const [leaving, setLeaving] = useState<Set<string>>(new Set());
+  const keyOf = (i: Item) => `${i.kind}-${i.id}`;
 
-  async function post(path: string, ok: string, body: unknown = {}) {
-    try { await api(path, { method: "POST", body }); toast.ok(ok); reload(); }
+  async function post(path: string, ok: string, body: unknown = {}, item?: Item) {
+    try {
+      await api(path, { method: "POST", body });
+      toast.ok(ok);
+      if (item) {
+        const k = keyOf(item);
+        setLeaving((s) => new Set(s).add(k));
+        setTimeout(() => { reload(); setLeaving((s) => { const n = new Set(s); n.delete(k); return n; }); }, 300);
+      } else reload();
+    }
     catch (e) { toast.error("A ação não foi concluída.", (e as Error).message); }
   }
 
   const approve = (i: Item) =>
-    i.kind === "recipe" ? post(`/recipes/${i.id}/approve`, "Receita aprovada")
-    : i.kind === "recipe_image" ? post(`/recipes/${i.owner_id}/hero/approve`, "Imagem aprovada")
-    : i.kind === "ingredient_image" ? post(`/ingredients/${i.owner_id}/asset/approve`, "Imagem aprovada") : undefined;
+    i.kind === "recipe" ? post(`/recipes/${i.id}/approve`, "Receita aprovada", {}, i)
+    : i.kind === "recipe_image" ? post(`/recipes/${i.owner_id}/hero/approve`, "Imagem aprovada", {}, i)
+    : i.kind === "ingredient_image" ? post(`/ingredients/${i.owner_id}/asset/approve`, "Imagem aprovada", {}, i) : undefined;
 
   const doReject = () => {
     const i = reject!; setReject(null);
     const body = { reason };
     setReason("");
-    if (i.kind === "recipe") post(`/recipes/${i.id}/reject`, "Receita rejeitada", body);
-    else if (i.kind === "recipe_image") post(`/recipes/${i.owner_id}/hero/reject`, "Imagem rejeitada", body);
-    else if (i.kind === "ingredient_image") post(`/ingredients/${i.owner_id}/asset/reject`, "Imagem rejeitada", body);
+    if (i.kind === "recipe") post(`/recipes/${i.id}/reject`, "Receita rejeitada", body, i);
+    else if (i.kind === "recipe_image") post(`/recipes/${i.owner_id}/hero/reject`, "Imagem rejeitada", body, i);
+    else if (i.kind === "ingredient_image") post(`/ingredients/${i.owner_id}/asset/reject`, "Imagem rejeitada", body, i);
   };
 
   const editLink = (i: Item) => (i.kind === "recipe" ? `/receitas/${i.id}` : i.kind === "recipe_image" ? `/receitas/${i.owner_id}` : i.kind === "ingredient_image" ? `/ingredientes/${i.owner_id}` : `/ingredientes/${i.id}`);
 
   return (
     <>
-      <PageHeader title="Revisão" subtitle="Tudo o que está esperando uma decisão sua." />
-      <div role="tablist" aria-label="Categorias" className="mb-4 flex gap-1 border-b border-zinc-200">
-        {TABS.map(([k, label]) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setSp({ tab: k })} className={`-mb-px h-10 border-b-2 px-4 text-sm ${tab === k ? "border-zinc-900 font-medium" : "border-transparent text-zinc-500 hover:text-zinc-800"}`}>
-            {label} <span className="tabular ml-1 text-zinc-400">{data?.counts[k] ?? ""}</span>
-          </button>
-        ))}
+      <PageHeader
+        eyebrow={data ? `${data.counts.recipes + data.counts.images} ${data.counts.recipes + data.counts.images === 1 ? "decisão pendente" : "decisões pendentes"}` : "Mesa de revisão"}
+        title="Revisão"
+        subtitle="Tudo o que está esperando uma decisão sua. Nada vai ao ar sem passar por aqui."
+      />
+      <div className="mb-6">
+        <Segmented label="Categorias" value={tab} onChange={(k) => setSp({ tab: k })} items={TABS.map(([k, label]) => ({ key: k, label, count: data?.counts[k] }))} />
       </div>
 
       {error ? <ErrorState message={error.message} onRetry={reload} /> : loading && !data ? <Loading /> : (
         (data?.[tab] ?? []).length === 0 ? (
-          <div className="rounded-lg border border-zinc-200 bg-white"><EmptyState title={EMPTY[tab][0]} hint={EMPTY[tab][1]} /></div>
+          <div className="sheet"><EmptyState title={EMPTY[tab][0]} hint={EMPTY[tab][1]} /></div>
         ) : (
-          <ul className="space-y-2">
+          <ul className="flex flex-col">
             {(data?.[tab] ?? []).map((i) => (
-              <li key={`${i.kind}-${i.id}`} className="flex flex-wrap items-center gap-4 rounded-lg border border-zinc-200 bg-white p-3">
-                <AssetPreview url={"preview_url" in i ? i.preview_url : null} alt={i.name} size="md" />
-                <div className="min-w-48 flex-1">
-                  <p className="font-medium">{i.name}</p>
-                  <p className="mt-0.5 text-zinc-500">{i.issue}</p>
-                  <div className="mt-1">
-                    {i.kind === "recipe" ? <StatusBadge status={i.status} /> : i.kind === "ingredient" ? <Badge tone="yellow" icon="!">Usado em {i.recipe_count} {i.recipe_count === 1 ? "receita" : "receitas"}</Badge> : <Badge tone="blue" icon="◐">Em revisão · v{i.version}</Badge>}
+              <li key={keyOf(i)} className="leave-row" data-leaving={leaving.has(keyOf(i)) ? "true" : undefined}>
+                <div>
+                  <div className="sheet mb-3 flex flex-wrap items-center gap-5 p-3 pr-5">
+                    <AssetPreview url={"preview_url" in i ? i.preview_url : null} alt={i.name} size="md" />
+                    <div className="min-w-48 flex-1">
+                      <p className="font-serif text-[20px] leading-tight tracking-[-0.015em] text-zinc-900">{i.name}</p>
+                      <p className="mt-1 text-zinc-500">{i.issue}</p>
+                      <div className="mt-2">
+                        {i.kind === "recipe" ? <StatusBadge status={i.status} /> : i.kind === "ingredient" ? <Badge tone="yellow" icon="!">Usado em {i.recipe_count} {i.recipe_count === 1 ? "receita" : "receitas"}</Badge> : <Badge tone="blue" icon="◐">Em revisão · v{i.version}</Badge>}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link to={editLink(i)}><Button variant="ghost">Editar</Button></Link>
+                      {i.kind === "ingredient" ? (
+                        <UploadButton path={`/ingredients/${i.id}/asset`} label="Enviar imagem" variant="primary" onDone={reload} />
+                      ) : (
+                        <>
+                          <Button variant="danger" onClick={() => setReject(i)}><IconX size={14} /> Rejeitar</Button>
+                          <Button variant="primary" onClick={() => approve(i)}><IconCheck size={14} /> Aprovar</Button>
+                        </>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {i.kind === "ingredient" ? (
-                    <UploadButton path={`/ingredients/${i.id}/asset`} label="Enviar imagem" variant="primary" onDone={reload} />
-                  ) : (
-                    <>
-                      <Button variant="primary" onClick={() => approve(i)}>Aprovar</Button>
-                      <Button variant="danger" onClick={() => setReject(i)}>Rejeitar</Button>
-                    </>
-                  )}
-                  <Link to={editLink(i)}><Button>Editar</Button></Link>
                 </div>
               </li>
             ))}

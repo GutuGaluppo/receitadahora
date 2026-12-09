@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { RECIPE_STATUS_LABEL, fmtDay, useApi, type Batch, type IngredientItem, type RecipeStatus } from "../api";
 import { AssetPreview } from "../components/assets";
+import { IconPlus } from "../components/icons";
 import { DataTable, type Column } from "../components/table";
 import { Button, EmptyState, ErrorState, FilterBar, Loading, PageHeader, SearchInput, Select, StatusBadge, inputCls } from "../components/ui";
 
@@ -28,20 +29,21 @@ export function RecipesPage() {
     {
       key: "name", header: "Receita",
       render: (r) => (
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3.5">
           <AssetPreview url={r.hero_url} alt={r.name} size="sm" />
-          <span className="font-medium">{r.name}</span>
+          <span className="min-w-0">
+            <span className="block font-medium text-zinc-900">{r.name}</span>
+            <span className="block text-xs text-zinc-500">{r.category || "Sem categoria"}{r.prep_time + r.cook_time ? ` · ${r.prep_time + r.cook_time} min` : ""}</span>
+          </span>
         </div>
       ),
     },
-    { key: "cat", header: "Categoria", render: (r) => r.category || <span className="text-zinc-400">—</span> },
-    { key: "time", header: "Tempo", className: "tabular", render: (r) => (r.prep_time + r.cook_time ? `${r.prep_time + r.cook_time} min` : "—") },
     {
       key: "ing", header: "Ingredientes",
       render: (r) => (
         <span className="tabular">
           {r.ingredient_count}
-          {r.ingredients_without_asset > 0 && <span className="ml-2 text-amber-700" title="Ingredientes sem imagem aprovada">! {r.ingredients_without_asset} sem asset</span>}
+          {r.ingredients_without_asset > 0 && <span className="ml-2 text-xs font-medium text-amber-700" title="Ingredientes sem imagem aprovada">{r.ingredients_without_asset} sem asset</span>}
         </span>
       ),
     },
@@ -52,7 +54,12 @@ export function RecipesPage() {
 
   return (
     <>
-      <PageHeader title="Receitas" actions={<Link to="/receitas/nova"><Button variant="primary">Nova receita</Button></Link>} />
+      <PageHeader
+        eyebrow={data ? `${data.items.length} ${data.items.length === 1 ? "receita" : "receitas"}${filtered ? " com esses filtros" : " no acervo"}` : "Acervo"}
+        title="Receitas"
+        subtitle="Do rascunho à publicação: cada receita com sua foto, seus ingredientes e seu estado."
+        actions={<Link to="/receitas/nova"><Button variant="primary"><IconPlus size={15} /> Nova receita</Button></Link>}
+      />
       <FilterBar>
         <SearchInput value={search} onChange={setSearch} placeholder="Buscar receita…" />
         <Select label="Status" value={f.status} onChange={(v) => set("status", v)}>
@@ -71,8 +78,11 @@ export function RecipesPage() {
           <option value="">Todos os lotes</option>
           {batches.data?.items.map((b) => <option key={b.id} value={b.id}>Lote #{String(b.number).padStart(3, "0")}</option>)}
         </Select>
-        <input type="date" aria-label="Atualizada a partir de" className={`${inputCls} w-auto`} value={f.from} onChange={(e) => set("from", e.target.value)} />
-        <input type="date" aria-label="Atualizada até" className={`${inputCls} w-auto`} value={f.to} onChange={(e) => set("to", e.target.value)} />
+        <span className="flex items-center gap-1.5 text-xs text-zinc-500">
+          <input type="date" aria-label="Atualizada a partir de" className={`${inputCls.replace("w-full", "w-[150px]")} rounded-full`} value={f.from} onChange={(e) => set("from", e.target.value)} />
+          até
+          <input type="date" aria-label="Atualizada até" className={`${inputCls.replace("w-full", "w-[150px]")} rounded-full`} value={f.to} onChange={(e) => set("to", e.target.value)} />
+        </span>
         {filtered && <Button variant="ghost" onClick={() => { setSearch(""); setSp({}); }}>Limpar</Button>}
       </FilterBar>
 

@@ -68,7 +68,7 @@ export function MetadataCard({ recipeId, metadata, onSaved }: { recipeId: string
 
   return (
     <Card title="Metadados de recomendação">
-      <p className={`mb-3 rounded-md p-2 text-xs ${notReviewed ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800"}`}>
+      <p className={`mb-3 rounded-xl px-3 py-2.5 text-xs ${notReviewed ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800"}`}>
         {notReviewed
           ? "Alérgenos ainda não revisados — a receita não pode ser publicada."
           : `Revisado por ${metadata.reviewed_by ?? "—"}${metadata.reviewed_at ? ` em ${fmtDate(metadata.reviewed_at)}` : ""}.`}
@@ -115,7 +115,7 @@ export function MetadataCard({ recipeId, metadata, onSaved }: { recipeId: string
         </div>
         {check("Receita em destaque (herói do onboarding)", m.featured, () => setM({ ...m, featured: !m.featured }))}
 
-        <label className="flex items-start gap-2 rounded-md border border-zinc-200 p-2 text-sm">
+        <label className="flex items-start gap-2 rounded-xl border border-[var(--line-strong)] bg-zinc-50/50 p-3 text-sm">
           <input type="checkbox" className="mt-0.5" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
           <span>Confirmo que revisei <strong>alérgenos, dietas e demais metadados</strong>. Esta confirmação fica registrada com meu usuário e a data.</span>
         </label>

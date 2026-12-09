@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useApi } from "./api";
 import { Sidebar } from "./components/Sidebar";
 import { BatchPage } from "./pages/BatchPage";
@@ -19,12 +19,14 @@ export function App() {
   const me = useApi<{ user: string; environment: string }>("/me");
   const dash = useApi<{ review: { recipes: number; images: number; ingredients_without_asset: number } }>("/dashboard");
   const reviewCount = dash.data ? dash.data.review.recipes + dash.data.review.images : undefined;
+  const { pathname } = useLocation();
 
   return (
-    <div className="flex h-full">
+    <div className="flex h-full flex-col lg:flex-row">
       <Sidebar environment={me.data?.environment} user={me.data?.user} reviewCount={reviewCount} />
       <main className="min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-6xl px-8 py-8">
+        {/* uma entrada por página (o dashboard coreografa a sua); filtros na query string não remontam */}
+        <div key={pathname} className={`${pathname === "/" ? "" : "page-enter"} mx-auto max-w-[1200px] px-5 pb-20 pt-8 md:px-10 md:pt-12`}>
           <Routes>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/receitas" element={<RecipesPage />} />

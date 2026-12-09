@@ -53,11 +53,12 @@ export function IngredientPage() {
     <>
       <PageHeader
         title={d.name}
-        subtitle={<><Link to="/ingredientes" className="underline underline-offset-4">Ingredientes</Link> · usado em {d.recipe_count} {d.recipe_count === 1 ? "receita" : "receitas"}</>}
+        eyebrow={<Link to="/ingredientes" className="link">Ingredientes</Link>}
+        subtitle={<>Usado em {d.recipe_count} {d.recipe_count === 1 ? "receita" : "receitas"}{d.aliases.length ? ` · também conhecido como ${d.aliases.map((a) => a.alias).join(", ")}` : ""}</>}
         actions={<><AssetStatus state={d.state as AssetState} /><Button variant="danger" onClick={() => (d.recipe_count ? setConfirmDelete({ used_by: d.used_by }) : setConfirmDelete({}))}>Excluir</Button></>}
       />
 
-      <div className="grid gap-4 lg:grid-cols-[360px_1fr]">
+      <div className="grid gap-5 lg:grid-cols-[380px_1fr]">
         <Card title="Imagem">
           <AssetPreview url={cur?.url} alt={d.name} size="lg" />
           {cur ? (
@@ -69,7 +70,7 @@ export function IngredientPage() {
               {cur.reject_reason && (<><dt className="text-zinc-500">Motivo</dt><dd className="text-red-700">{cur.reject_reason}</dd></>)}
             </dl>
           ) : (
-            <p className="mt-3 rounded-md bg-amber-50 p-3 text-amber-900">Este ingrediente ainda não tem imagem. Receitas que o usam não podem ser publicadas.</p>
+            <p className="mt-3 rounded-xl bg-amber-50 p-3.5 text-amber-900">Este ingrediente ainda não tem imagem. Receitas que o usam não podem ser publicadas.</p>
           )}
           <div className="mt-4 flex flex-wrap gap-2">
             {cur && cur.status !== "approved" && <Button variant="primary" onClick={() => act(`/ingredients/${id}/asset/approve`, {}, "Imagem aprovada")}>Aprovar</Button>}
@@ -92,7 +93,7 @@ export function IngredientPage() {
           )}
         </Card>
 
-        <div className="space-y-4">
+        <div className="space-y-5">
           <Card title="Informações" actions={<Button variant="primary" onClick={save}>Salvar</Button>}>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Nome"><input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} /></Field>

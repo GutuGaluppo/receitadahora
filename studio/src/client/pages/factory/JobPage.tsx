@@ -57,7 +57,8 @@ export function JobPage() {
   return (
     <>
       <PageHeader
-        title={<span className="flex flex-wrap items-center gap-3">#{job.code} <span className="text-base font-normal text-zinc-500">{TYPE_LABEL[job.type]}</span> <JobStatusBadge status={job.status} /></span>}
+        eyebrow={<><Link to="/factory/history" className="link">Factory</Link> · {TYPE_LABEL[job.type]}</>}
+        title={<span className="flex flex-wrap items-center gap-4"><span className="tabular">#{job.code}</span> <JobStatusBadge status={job.status} /></span>}
         subtitle={<>{data.batch && <>Lote <Link className="underline underline-offset-4" to={`/lotes/${data.batch.id}`}>#{String(data.batch.number).padStart(3, "0")}</Link> · </>}{data.target && <>{data.target.name} · </>}criado {fmtDate(job.created_at)} por {job.created_by} · {fmtDuration(job.duration_ms)}</>}
         actions={<>
           {["failed", "queued", "disabled"].includes(job.status) && job.attempts < job.max_attempts && <Button onClick={() => call(`/factory/jobs/${job.id}/retry`, "Executado de novo")}>{job.status === "failed" ? "Retry" : "Run"}</Button>}
@@ -69,7 +70,7 @@ export function JobPage() {
       {isBatch && <Pipeline active={job.status === "completed" ? (pending.length ? 3 : 2) : 1} />}
 
       {job.status === "failed" && (
-        <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-red-900">
+        <div role="alert" className="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-red-900">
           <p className="font-medium">{job.type === "recipe" ? "Recipe generation failed" : "Image generation failed"}</p>
           <p className="mt-1">{job.error_message}</p>
           <p className="mt-1 text-xs">{job.error_kind === "external" ? "Falha externa: vale tentar de novo." : job.error_kind === "blocked" ? "Bloqueado por configuração ou orçamento. Nenhuma chamada paga foi feita." : "Falha estrutural: a resposta não pôde ser validada. Tente de novo ou ajuste o brief."} Tentativa {job.attempts}/{job.max_attempts}.</p>
@@ -80,7 +81,7 @@ export function JobPage() {
         </div>
       )}
       {job.status === "disabled" && (
-        <div role="status" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-900">
+        <div role="status" className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
           <p className="font-medium">Image generation unavailable</p>
           <p className="mt-1">The image provider is currently disabled. No API request was made.</p>
           <p className="mt-1 text-xs">Enable IMAGE_GENERATION_ENABLED to use this feature. Até lá, envie as imagens manualmente em Receitas / Ingredientes.</p>
@@ -118,7 +119,7 @@ export function JobPage() {
       {isBatch && (
         <section id="review" className="mb-6 scroll-mt-4">
           <h2 className="mb-2 text-sm font-semibold">Revisão das receitas ({created.length})</h2>
-          {created.length === 0 ? <div className="rounded-lg border border-zinc-200 bg-white"><EmptyState title="Nenhuma receita salva ainda." hint="Resolva as decisões acima ou gere outro lote." /></div> : (
+          {created.length === 0 ? <div className="sheet"><EmptyState title="Nenhuma receita salva ainda." hint="Resolva as decisões acima ou gere outro lote." /></div> : (
             <div className="space-y-3">{created.map((it) => <ReviewCard key={it.id} item={it} onAct={call} />)}</div>
           )}
         </section>
@@ -126,7 +127,7 @@ export function JobPage() {
 
       {!isBatch && job.input.prompt && (
         <Card title="Prompt composto" className="mb-4">
-          <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-md bg-zinc-50 p-3 font-mono text-xs">{job.input.prompt as string}</pre>
+          <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-xl bg-zinc-50 p-3.5 font-mono text-xs">{job.input.prompt as string}</pre>
           <p className="mt-2 text-xs text-zinc-500">Montado pelo template {job.template_version} a partir dos dados do item — nunca digitado à mão. Provider: {job.provider ?? "—"} / {job.model ?? "—"}.</p>
         </Card>
       )}
@@ -153,7 +154,7 @@ export function JobPage() {
       </div>
 
       <ConfirmDialog open={raw !== null} title="Resultado bruto do provider" confirmLabel="Fechar" cancelLabel="Copiar" onCancel={() => { navigator.clipboard?.writeText(raw ?? ""); toast.ok("Copiado"); }} onConfirm={() => setRaw(null)}>
-        <textarea readOnly className="h-72 w-full rounded-md border border-zinc-300 bg-zinc-50 p-2 font-mono text-xs" value={raw ?? ""} />
+        <textarea readOnly className="h-72 w-full rounded-xl border border-[var(--line-strong)] bg-zinc-50 p-3 font-mono text-xs" value={raw ?? ""} />
       </ConfirmDialog>
       <CompareDialog state={compare} onClose={() => setCompare(null)} />
     </>
@@ -262,7 +263,7 @@ function ReviewCard({ item, onAct }: { item: Item; onAct: (path: string, ok: str
         {r.new_ingredients.length > 0 && <span>Novos: {r.new_ingredients.join(", ")}</span>}
       </div>
       <ul className="mt-3 flex flex-wrap gap-1.5">
-        {r.ingredients.map((i) => <li key={i.id} className="flex items-center gap-1 rounded-md bg-zinc-50 px-2 py-1 text-xs ring-1 ring-inset ring-zinc-200">{i.quantity ?? ""} {i.unit} {i.name} <AssetStatus state={i.asset} /></li>)}
+        {r.ingredients.map((i) => <li key={i.id} className="flex items-center gap-1 rounded-full bg-zinc-50 px-2.5 py-1 text-xs ring-1 ring-inset ring-zinc-200">{i.quantity ?? ""} {i.unit} {i.name} <AssetStatus state={i.asset} /></li>)}
       </ul>
       <button className="mt-3 text-xs text-zinc-500 underline underline-offset-4" onClick={() => setOpen(!open)}>{open ? "Ocultar preparo" : "Ver preparo"}</button>
       {open && <ol className="mt-2 list-decimal pl-5 text-sm">{r.instructions.map((s, i) => <li key={i}>{s}</li>)}</ol>}
@@ -273,7 +274,7 @@ function ReviewCard({ item, onAct }: { item: Item; onAct: (path: string, ok: str
         <Link to={`/receitas/${r.id}`}><Button>Edit</Button></Link>
         <Button variant="danger" disabled={!["draft", "image_pending", "review", "approved"].includes(r.status)} onClick={() => setReject(true)}>Reject</Button>
         <span className="ml-auto flex items-center gap-1">
-          <select aria-label="Parte a regenerar" className="h-9 rounded-md border border-zinc-300 bg-white px-2 text-sm" value={regen} onChange={(e) => setRegen(e.target.value)}>
+          <select aria-label="Parte a regenerar" className="h-9 rounded-full border border-[var(--line-strong)] bg-sheet px-3 text-sm" value={regen} onChange={(e) => setRegen(e.target.value)}>
             {REGEN.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
           <Button onClick={() => onAct(`/factory/recipes/${r.id}/regenerate`, regen === "image" ? "Job de imagem criado" : "Regenerado", { part: regen, idempotency_key: key() })}>Regenerate</Button>
@@ -282,7 +283,7 @@ function ReviewCard({ item, onAct }: { item: Item; onAct: (path: string, ok: str
       {r.status === "image_pending" && !decided && <p className="mt-2 text-xs text-zinc-500">Aguardando imagens: envie a imagem principal e os assets dos ingredientes (ou habilite a geração de imagens). Depois a receita entra em revisão e pode ser aprovada.</p>}
 
       <ConfirmDialog open={reject} title="Rejeitar receita" confirmLabel="Reject" tone="danger" onCancel={() => setReject(false)} onConfirm={() => { setReject(false); onAct(`/recipes/${r.id}/reject`, "Receita rejeitada", { reason }); setReason(""); }}>
-        <label className="block text-xs font-medium text-zinc-600">Motivo (opcional)<input className="mt-1 h-9 w-full rounded-md border border-zinc-300 px-3 text-sm" value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></label>
+        <label className="block text-xs font-medium text-zinc-600">Motivo (opcional)<input className="mt-1 h-9 w-full rounded-[10px] border border-[var(--line-strong)] bg-sheet px-3 text-sm" value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></label>
       </ConfirmDialog>
     </Card>
   );
