@@ -362,8 +362,9 @@ O snapshot expira em 72 h. Para renová-lo sozinho:
 
 ```bash
 cd studio
-npm run import:legacy        # regenera seed/legacy-import.sql a partir de src/data/recipes.ts
-npx wrangler d1 execute DB --env staging --remote --file=seed/legacy-import.sql
+npm run import:legacy -- --apply --env staging                     # gera o seed e grava no D1 de staging
+npm run migrate:legacy-ingredient-images -- --apply --env staging  # recortes dos ingredientes (R2 + D1)
+# produção: os mesmos comandos com --env production
 ```
 
 É idempotente (pode repetir). Cada receita entra como **Aprovada**, marcada como importada, com o id antigo em `legacy_ids`, e com **alérgenos NÃO revisados** (não publica ainda).

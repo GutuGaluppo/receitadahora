@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Migra para o R2 de staging os recortes de ingredientes (WebP transparente)
+ * Migra para o R2 (staging ou produção) os recortes de ingredientes (WebP transparente)
  * já presentes em public/cutouts do app. A origem de verdade dos vínculos é
  * src/lib/ingredient-images.ts (ingredientCutout/cutoutSrc), a mesma usada pelo app.
  *
@@ -11,12 +11,12 @@
  * - se a gravação no D1 falhar, remove do R2 só os objetos que o D1 não registrou
  *   (o D1 remoto não tem transação: uma falha no meio deixa parte gravada).
  *
- * Com mais de uma conta Cloudflare no login, defina a conta do staging:
- *   CLOUDFLARE_ACCOUNT_ID=<id da conta "Receita da Hora"> npm run migrate:legacy-ingredient-images -- --apply
+ * Com mais de uma conta Cloudflare no login, defina CLOUDFLARE_ACCOUNT_ID (conta "Receita da Hora").
  *
- * Uso:
+ * Uso (o ambiente padrão é staging; produção precisa ser explícita):
  *   npm run migrate:legacy-ingredient-images
  *   npm run migrate:legacy-ingredient-images -- --apply
+ *   npm run migrate:legacy-ingredient-images -- --apply --env production
  */
 import { build } from "esbuild";
 import { execFile, execFileSync } from "node:child_process";
@@ -26,13 +26,18 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const studio = fileURLToPath(new URL("..", import.meta.url));
-const args = new Set(process.argv.slice(2));
-const apply = args.has("--apply");
-
-if ([...args].some((arg) => arg !== "--apply")) {
-  console.error("Uso: npm run migrate:legacy-ingredient-images [-- --apply]");
+const BUCKETS = { staging: "receita-da-hora-assets-staging", production: "receita-da-hora-assets-prod" };
+const argv = process.argv.slice(2);
+const apply = argv.includes("--apply");
+const envIdx = argv.indexOf("--env");
+const env = envIdx >= 0 ? argv[envIdx + 1] : "staging";
+const known = new Set(["--apply", "--env", ...Object.keys(BUCKETS)]);
+if (argv.some((arg) => !known.has(arg)) || !BUCKETS[env]) {
+  console.error("Uso: npm run migrate:legacy-ingredient-images [-- --apply] [--env staging|production]");
   process.exit(1);
 }
+const bucket = BUCKETS[env];
+console.log(`• Ambiente: ${env} (D1 remoto + R2 ${bucket})`);
 
 async function load(entry, alias = {}) {
   const out = await build({
@@ -78,7 +83,7 @@ console.log(`• ${items.length} imagens de ingrediente encontradas para migrar.
 
 if (!apply) {
   console.log("• Simulação concluída. Nenhum arquivo foi enviado nem banco alterado.");
-  console.log("• Para aplicar em staging: npm run migrate:legacy-ingredient-images -- --apply");
+  console.log(`• Para aplicar: npm run migrate:legacy-ingredient-images -- --apply --env ${env}`);
   process.exit(0);
 }
 
@@ -106,7 +111,7 @@ async function mapLimit(values, limit, fn) {
 }
 
 function query(command) {
-  const raw = wrangler(["d1", "execute", "DB", "--env", "staging", "--remote", "--json", "--command", command]);
+  const raw = wrangler(["d1", "execute", "DB", "--env", env, "--remote", "--json", "--command", command]);
   const payload = JSON.parse(raw);
   return Array.isArray(payload) ? payload.flatMap((result) => Array.isArray(result.results) ? result.results : []) : [];
 }
@@ -115,7 +120,7 @@ const ids = items.map((item) => sql(item.id)).join(",");
 const current = query(`SELECT i.id, i.slug, i.asset_id, a.r2_key AS current_r2_key FROM ingredients i LEFT JOIN assets a ON a.id = i.asset_id AND a.deleted_at IS NULL WHERE i.id IN (${ids})`);
 const byId = new Map(current.map((row) => [row.id, row]));
 const missing = items.filter((item) => !byId.has(item.id));
-if (missing.length) throw new Error(`Ingredientes legacy ausentes no D1: ${missing.map((item) => item.key).join(", ")}. Rode primeiro npm run import:legacy.`);
+if (missing.length) throw new Error(`Ingredientes legacy ausentes no D1: ${missing.map((item) => item.key).join(", ")}. Rode primeiro npm run import:legacy -- --apply --env ${env}.`);
 
 const candidates = items
   .map((item) => ({ ...item, db: byId.get(item.id) }))
@@ -138,7 +143,7 @@ const uploaded = [];
 try {
   await mapLimit(candidates, 6, async (item) => {
     const key = r2Key(item.db.slug);
-    await wranglerAsync(["r2", "object", "put", `receita-da-hora-assets-staging/${key}`, "--remote", "--file", item.source, "--content-type", "image/webp", "--cache-control", "public, max-age=31536000, immutable"]);
+    await wranglerAsync(["r2", "object", "put", `${bucket}/${key}`, "--remote", "--file", item.source, "--content-type", "image/webp", "--cache-control", "public, max-age=31536000, immutable"]);
     uploaded.push(key);
   });
 
@@ -154,7 +159,7 @@ try {
   // `--command` evita o modo de importação de arquivo do D1, que bloqueia o banco
   // e pode falhar com D1_RESET_DO em bancos remotos recém-criados. D1 remoto não
   // aceita BEGIN/COMMIT explícitos; cada par INSERT/UPDATE é idempotente.
-  wrangler(["d1", "execute", "DB", "--env", "staging", "--remote", "--command", statements.join("\n")]);
+  wrangler(["d1", "execute", "DB", "--env", env, "--remote", "--command", statements.join("\n")]);
 } catch (error) {
   // O D1 remoto aplica as instruções em sequência, sem transação: uma falha no meio
   // deixa parte dos registros gravada. Só removemos do R2 o que o D1 NÃO registrou;
@@ -172,7 +177,7 @@ try {
   }
   const orphans = uploaded.filter((key) => !registered.has(key));
   for (const key of orphans) {
-    try { wrangler(["r2", "object", "delete", `receita-da-hora-assets-staging/${key}`, "--remote"]); } catch { /* best effort: report the original error */ }
+    try { wrangler(["r2", "object", "delete", `${bucket}/${key}`, "--remote"]); } catch { /* best effort: report the original error */ }
   }
   if (registered.size) console.error(`• ${registered.size} imagem(ns) já registrada(s) no D1 foram mantidas no R2.`);
   if (orphans.length) console.error(`• ${orphans.length} imagem(ns) sem registro foram removidas do R2.`);

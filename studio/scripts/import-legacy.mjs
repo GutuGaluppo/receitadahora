@@ -2,8 +2,14 @@
 /**
  * Marco 0 — importa o catálogo escrito à mão do app (src/data/recipes.ts) para o D1 do Studio.
  *
- *   node scripts/import-legacy.mjs            → gera seed/legacy-import.sql
- *   npm run import:legacy                      (mesmo efeito)
+ *   npm run import:legacy                                  → só gera seed/legacy-import.sql
+ *   npm run import:legacy -- --apply --env staging         → gera e grava no D1 remoto de staging
+ *   npm run import:legacy -- --apply --env production      → gera e grava no D1 remoto de produção
+ *
+ * Com mais de uma conta Cloudflare no login, defina CLOUDFLARE_ACCOUNT_ID (conta "Receita da Hora").
+ * A gravação usa `--command` em blocos, não `--file`: o modo de importação de arquivo do D1 bloqueia o
+ * banco e pode falhar com D1_RESET_DO em bancos remotos recém-criados. Tudo é INSERT OR IGNORE, então
+ * um bloco que falhar pode ser repetido rodando o script de novo.
  *
  * Regras (plano consolidado §6.3):
  *  - cada receita guarda o id antigo em legacy_ids (favoritos/feedback antigos continuam resolvendo);
@@ -14,11 +20,23 @@
  *  - status "approved" + legacy_import = 1: publica sem foto (o app desenha a ilustração) — decisão D-1.
  */
 import { build } from "esbuild";
+import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const studio = fileURLToPath(new URL("..", import.meta.url));
+
+const ENVS = ["staging", "production"];
+const argv = process.argv.slice(2);
+const apply = argv.includes("--apply");
+const envIdx = argv.indexOf("--env");
+const env = envIdx >= 0 ? argv[envIdx + 1] : null;
+const known = new Set(["--apply", "--env", ...ENVS]);
+if (argv.some((a) => !known.has(a)) || (envIdx >= 0 && !ENVS.includes(env)) || (apply && !env) || (env && !apply)) {
+  console.error("Uso: npm run import:legacy [-- --apply --env staging|production]");
+  process.exit(1);
+}
 
 async function load(entry) {
   const out = await build({
@@ -42,6 +60,8 @@ const paletteKey = (p) => Object.entries(PALETTES).find(([, v]) => v.accent === 
 
 const t = new Date().toISOString();
 const lines = ["-- GERADO por scripts/import-legacy.mjs — não edite à mão. Idempotente (INSERT OR IGNORE).", ""];
+const statements = []; // as mesmas instruções do arquivo, para gravar via --command
+const add = (sql) => { lines.push(sql); statements.push(sql); };
 const seenIng = new Set();
 const seenSlug = new Map(); // slug → id, para não perder ingredientes em silêncio (INSERT OR IGNORE)
 let featuredDone = false;
@@ -57,10 +77,10 @@ for (const r of RECIPES) {
     const islug = slugify(clean(ing.item));
     if (seenSlug.has(islug)) throw new Error(`slug de ingrediente duplicado: "${islug}" (${seenSlug.get(islug)} × ${iid})`);
     seenSlug.set(islug, iid);
-    lines.push(`INSERT OR IGNORE INTO ingredients (id, name, slug, normalized_name, created_at, updated_at) VALUES (${q(iid)}, ${q(clean(ing.item))}, ${q(slugify(clean(ing.item)))}, ${q(key)}, ${q(t)}, ${q(t)});`);
+    add(`INSERT OR IGNORE INTO ingredients (id, name, slug, normalized_name, created_at, updated_at) VALUES (${q(iid)}, ${q(clean(ing.item))}, ${q(slugify(clean(ing.item)))}, ${q(key)}, ${q(t)}, ${q(t)});`);
   }
   const featured = !featuredDone && r.id === "pasta-cremosa-abobora" ? ((featuredDone = true), 1) : 0;
-  lines.push(
+  add(
     `INSERT OR IGNORE INTO recipes (id, name, slug, description, category, prep_time, cook_time, servings, difficulty, instructions, tags, visual_ingredients, status, created_at, updated_at,
        source_type, approved_by, approved_at, legacy_ids, meal_types, dietary_tags, allergens, ingredients_tags, cuisine, traits, weather_affinity, palette_key, nutrition, featured, legacy_import)
      VALUES (${q(rid)}, ${q(r.title)}, ${q(r.slug)}, ${q(r.description)}, ${q(CATEGORY[r.mealTypes[0]] ?? "Almoço")}, ${r.prepTimeMinutes}, 0, ${r.servings}, 'easy',
@@ -73,7 +93,7 @@ for (const r of RECIPES) {
     if (!key) return;
     const iid = `ingredient_legacy_${slugify(key).replace(/-/g, "_")}`;
     const note = ing.optional ? "opcional" : "";
-    lines.push(
+    add(
       `INSERT OR IGNORE INTO recipe_ingredients (id, recipe_id, ingredient_id, quantity, unit, note, raw_name, sort_order) VALUES (${q(`ri_legacy_${slugify(r.id).replace(/-/g, "_")}_${idx}`)}, ${q(rid)}, ${q(iid)}, ${ing.quantity > 0 ? ing.quantity : "NULL"}, ${q(ing.unit)}, ${q(note)}, ${q(ing.item)}, ${idx});`,
     );
   });
@@ -83,7 +103,25 @@ for (const r of RECIPES) {
 const out = `${studio}/seed/legacy-import.sql`;
 writeFileSync(out, lines.join("\n"));
 console.log(`✔ ${RECIPES.length} receitas, ${seenIng.size} ingredientes → seed/legacy-import.sql`);
-console.log("Aplicar:");
-console.log("  local:    npx wrangler d1 execute DB --local --file=seed/legacy-import.sql");
-console.log("  staging:  npx wrangler d1 execute DB --env staging --remote --file=seed/legacy-import.sql");
+
+if (!apply) {
+  console.log("Para gravar no D1 remoto:");
+  console.log("  staging:   npm run import:legacy -- --apply --env staging");
+  console.log("  produção:  npm run import:legacy -- --apply --env production");
+  console.log("  local:     npx wrangler d1 execute DB --local --file=seed/legacy-import.sql");
+  process.exit(0);
+}
+
+const CHUNK = 40;
+const wrangler = (args) => execFileSync("npx", ["wrangler", ...args], { cwd: studio, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+const count = (table) => JSON.parse(wrangler(["d1", "execute", "DB", "--env", env, "--remote", "--json", "--command", `SELECT COUNT(*) AS n FROM ${table}`]))[0].results[0].n;
+
+const before = { recipes: count("recipes"), ingredients: count("ingredients") };
+console.log(`• ${env}: ${before.recipes} receitas e ${before.ingredients} ingredientes antes da importação.`);
+for (let i = 0; i < statements.length; i += CHUNK) {
+  wrangler(["d1", "execute", "DB", "--env", env, "--remote", "--command", statements.slice(i, i + CHUNK).join("\n")]);
+  console.log(`  bloco ${Math.floor(i / CHUNK) + 1}/${Math.ceil(statements.length / CHUNK)} gravado`);
+}
+const after = { recipes: count("recipes"), ingredients: count("ingredients") };
+console.log(`✔ ${env}: ${after.recipes} receitas (+${after.recipes - before.recipes}) e ${after.ingredients} ingredientes (+${after.ingredients - before.ingredients}).`);
 console.log("Depois, no Studio: revise os alérgenos de cada receita (Metadados) e publique.");
