@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { mealForHour, seasonFor } from "@/lib/context";
+import { contextLine, mealForHour, seasonFor } from "@/lib/context";
 import { norm, splitTerms, stem } from "@/lib/text";
 import { conditionFromCode } from "@/services/weather";
 
 describe("contexto", () => {
+  it("explica o momento e o clima da sugestão", () => {
+    expect(contextLine(17, null)).toBe("Lanche da tarde");
+    expect(contextLine(2, null)).toBe("Lanche da noite");
+    expect(contextLine(20, { temperature: 3.6, condition: "cloudy" }, "Berlim")).toBe("Jantar · 4°, nublado em Berlim");
+    expect(contextLine(8, { temperature: 22, condition: "clear" })).toBe("Café da manhã · 22°, céu aberto");
+  });
+
   it("mapeia hora → refeição", () => {
     expect(mealForHour(7)).toBe("breakfast");
     expect(mealForHour(12)).toBe("lunch");

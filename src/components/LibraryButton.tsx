@@ -1,20 +1,15 @@
 import { LibraryStack } from "./icons";
 
-/**
- * Ícone da Biblioteca (marcações empilhadas). Cor = accentStrong da receita.
- * `boxed` é a versão sobre a foto no mobile (quadrado arredondado translúcido).
- */
-export function LibraryButton({ onClick, boxed }: { onClick: () => void; boxed?: boolean }) {
+/** Ícone da Biblioteca (marcações empilhadas). Cor = accentStrong da receita; o disco claro a mantém legível sobre a cena. */
+export function LibraryButton({ onClick }: { onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label="Abrir biblioteca"
-      className={`lib-icon themed flex h-11 w-11 items-center justify-center text-strong ${
-        boxed ? "rounded-2xl bg-card shadow-sm" : "rounded-xl"
-      }`}
+      className="press -mr-2 flex h-11 w-11 items-center justify-center rounded-full bg-sheet text-strong"
     >
-      <LibraryStack size={boxed ? 24 : 30} />
+      <LibraryStack size={25} />
     </button>
   );
 }

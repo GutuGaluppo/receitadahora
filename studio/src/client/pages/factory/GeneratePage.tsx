@@ -16,7 +16,7 @@ export function GeneratePage() {
   const [f, setF] = useState({ count: "10", category: "", meal_time: "", max_time: "", difficulty: "", restrictions: "", wanted: "", avoid: "", notes: "" });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
 
-  if (!cfg.data) return <><PageHeader title="Factory" /><Loading /></>;
+  if (!cfg.data) return <><PageHeader eyebrow="Linha de produção editorial" title="Factory" /><Loading /></>;
   const enabled = cfg.data.flags.content_generation;
 
   async function submit(e: React.FormEvent) {
@@ -43,7 +43,7 @@ export function GeneratePage() {
 
   return (
     <>
-      <PageHeader title="Factory" subtitle="Linha de produção editorial assistida: nada é publicado sem revisão humana." />
+      <PageHeader eyebrow="Linha de produção editorial" title="Factory" subtitle="Linha de produção editorial assistida: nada é publicado sem revisão humana." />
       <FactoryTabs />
       <Pipeline active={0} />
       <form onSubmit={submit} className="grid gap-4 lg:grid-cols-[1fr_320px]">

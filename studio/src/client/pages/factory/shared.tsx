@@ -59,12 +59,14 @@ const TABS = [
 ];
 export function FactoryTabs() {
   return (
-    <nav aria-label="Factory" className="mb-6 flex gap-1 border-b border-zinc-200">
-      {TABS.map((t) => (
-        <NavLink key={t.to} to={t.to} className={({ isActive }) => `-mb-px border-b-2 px-3 py-2 text-sm ${isActive ? "border-zinc-900 font-medium text-zinc-900" : "border-transparent text-zinc-500 hover:text-zinc-800"}`}>
-          {t.label}
-        </NavLink>
-      ))}
+    <nav aria-label="Factory" className="mb-8 max-w-full overflow-x-auto">
+      <div className="inline-flex rounded-full bg-zinc-900/[0.05] p-1">
+        {TABS.map((t) => (
+          <NavLink key={t.to} to={t.to} className={({ isActive }) => `press flex h-8 items-center rounded-full px-4 text-[13px] font-medium ${isActive ? "bg-sheet text-zinc-900 shadow-[0_1px_2px_rgb(27_20_17/0.12)]" : "text-zinc-600 hover:text-zinc-900"}`}>
+            {t.label}
+          </NavLink>
+        ))}
+      </div>
     </nav>
   );
 }
@@ -73,20 +75,25 @@ export function FactoryTabs() {
 export function Pipeline({ active }: { active: number }) {
   const steps = ["Input", "Generate", "Inspect", "Resolve", "Approve", "Publish"];
   return (
-    <ol className="mb-6 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" aria-label="Linha de produção">
-      {steps.map((s, i) => (
-        <li key={s} className="flex items-center gap-2">
-          <span className={`rounded-full px-2 py-0.5 ${i === active ? "bg-zinc-900 text-white" : i < active ? "bg-emerald-50 text-emerald-800" : "bg-zinc-100 text-zinc-500"}`}>{s}</span>
-          {i < steps.length - 1 && <span aria-hidden className="text-zinc-300">→</span>}
-        </li>
-      ))}
+    <ol className="mb-8 grid grid-cols-6 gap-2" aria-label="Linha de produção">
+      {steps.map((s, i) => {
+        const done = i < active, now = i === active;
+        return (
+          <li key={s} aria-current={now ? "step" : undefined} className="min-w-0">
+            <div className={`h-[3px] rounded-full ${done ? "bg-zinc-900" : now ? "bg-accent" : "bg-zinc-900/10"}`} />
+            <p className={`mt-2.5 flex items-center gap-1.5 truncate text-[12px] ${now ? "font-semibold text-zinc-900" : done ? "text-zinc-700" : "text-zinc-400"}`}>
+              <span className="tabular text-[11px] text-zinc-400">{String(i + 1).padStart(2, "0")}</span>{s}
+            </p>
+          </li>
+        );
+      })}
     </ol>
   );
 }
 
 export function DisabledNotice({ message }: { message: string }) {
   return (
-    <div role="status" className="rounded-md border border-amber-200 bg-amber-50 p-3 text-amber-900">
+    <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
       <p className="font-medium">Disabled</p>
       <p className="mt-0.5">{message}</p>
     </div>

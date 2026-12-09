@@ -1,34 +1,35 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
+import { EASE_WIPE } from "@/lib/motion";
 import { paletteBackground } from "@/lib/theme";
 import type { RecipePalette } from "@/types";
 
 type Layer = { id: number; palette: RecipePalette };
 
+const keyOf = (p: RecipePalette) => p.background + (p.backgroundSecondary ?? "");
+
 /**
- * Fundo da receita. Trocar de paleta faz um crossfade (gradiente não é animável via CSS):
- * a camada nova entra por cima e, ao terminar, a antiga é descartada.
+ * Fundo da receita. Trocar de paleta abre a cor nova a partir do ponto onde fica o prato
+ * (a mesma origem da luz); ao terminar, a camada antiga é descartada.
  */
-export function AtmosphereBackground({
-  palette,
-  mood,
-}: {
-  palette: RecipePalette;
-  mood?: "rain" | "night" | null;
-}) {
+export function AtmosphereBackground({ palette, mood }: { palette: RecipePalette; mood?: "rain" | "night" | null }) {
+  const reduced = useReducedMotion();
   const counter = useRef(0);
   const [layers, setLayers] = useState<Layer[]>([{ id: 0, palette }]);
-  const key = palette.background + (palette.backgroundSecondary ?? "");
+  const key = keyOf(palette);
 
   useEffect(() => {
     setLayers((current) => {
-      const last = current[current.length - 1];
-      if (last.palette.background + (last.palette.backgroundSecondary ?? "") === key) return current;
+      if (keyOf(current[current.length - 1].palette) === key) return current;
       counter.current += 1;
       return [...current.slice(-1), { id: counter.current, palette }];
     });
+    // A barra do navegador e a área além da rolagem acompanham a receita.
+    const edge = palette.backgroundSecondary ?? palette.background;
+    document.documentElement.style.background = edge;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", edge);
   }, [key, palette]);
 
   return (
@@ -38,9 +39,9 @@ export function AtmosphereBackground({
           key={layer.id}
           className="absolute inset-0"
           style={{ background: paletteBackground(layer.palette) }}
-          initial={i === 0 && layers.length === 1 ? false : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+          initial={i === 0 && layers.length === 1 ? false : reduced ? { opacity: 0 } : { clipPath: "circle(0% at 70% 38%)" }}
+          animate={reduced ? { opacity: 1 } : { clipPath: "circle(125% at 70% 38%)" }}
+          transition={reduced ? { duration: 0.3 } : { duration: 0.8, ease: EASE_WIPE }}
           onAnimationComplete={() => setLayers((cur) => (cur.length > 1 && cur[cur.length - 1].id === layer.id ? [layer] : cur))}
         />
       ))}
@@ -52,7 +53,7 @@ export function AtmosphereBackground({
           background:
             mood === "rain"
               ? "linear-gradient(180deg, rgba(70,95,125,0.07), rgba(70,95,125,0.02))"
-              : "linear-gradient(180deg, rgba(20,20,40,0.07), rgba(20,20,40,0.02))",
+              : "linear-gradient(180deg, rgba(20,20,40,0.035), rgba(20,20,40,0.01))",
         }}
       />
     </div>

@@ -16,7 +16,7 @@ export function Chip({
       aria-checked={selected}
       disabled={disabled}
       onClick={onClick}
-      className={`themed min-h-11 rounded-full border-[1.5px] px-4 text-[15px] transition-colors duration-300 disabled:cursor-not-allowed disabled:opacity-40 ${
+      className={`press min-h-11 rounded-full border-[1.5px] px-4 text-[16px] disabled:cursor-not-allowed disabled:opacity-40 ${
         selected ? "border-strong bg-strong text-white" : "border-strong/35 text-fg hover:border-strong"
       }`}
     >

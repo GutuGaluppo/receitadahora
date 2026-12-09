@@ -8,7 +8,7 @@ export function TemplatesPage() {
   const { data, error, loading, reload } = useApi<{ items: Tpl[] }>("/factory/templates");
   return (
     <>
-      <PageHeader title="Factory" subtitle="Templates versionados. Prompts críticos nunca ficam em componentes de interface." />
+      <PageHeader eyebrow="Linha de produção editorial" title="Factory" subtitle="Templates versionados. Prompts críticos nunca ficam em componentes de interface." />
       <FactoryTabs />
       {error ? <ErrorState message={error.message} onRetry={reload} /> : loading && !data ? <Loading /> : (
         <div className="space-y-3">
@@ -16,7 +16,7 @@ export function TemplatesPage() {
             <Card key={t.id} title={<span className="flex items-center gap-2">{t.name} <span className="tabular text-zinc-500">{t.version}</span> {t.is_active && <Badge tone="green" icon="✓">Ativo</Badge>}</span>} actions={<span className="text-xs text-zinc-500">{TYPE_LABEL[t.type]}</span>}>
               <details>
                 <summary className="cursor-pointer text-sm text-zinc-600">Ver prompt</summary>
-                <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded-md bg-zinc-50 p-3 font-mono text-xs">{t.prompt}</pre>
+                <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded-xl bg-zinc-50 p-3.5 font-mono text-xs">{t.prompt}</pre>
               </details>
             </Card>
           ))}
@@ -37,7 +37,7 @@ export function SettingsPage() {
   const { data, error, loading, reload } = useApi<FactoryConfig>("/factory/config");
   return (
     <>
-      <PageHeader title="Factory" subtitle="Somente leitura. As flags vivem nas variáveis do Worker e são aplicadas pelo backend." />
+      <PageHeader eyebrow="Linha de produção editorial" title="Factory" subtitle="Somente leitura. As flags vivem nas variáveis do Worker e são aplicadas pelo backend." />
       <FactoryTabs />
       {error ? <ErrorState message={error.message} onRetry={reload} /> : loading && !data ? <Loading /> : data && (
         <div className="grid gap-4 md:grid-cols-2">

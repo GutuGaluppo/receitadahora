@@ -12,8 +12,9 @@ export function paletteVars(p: RecipePalette): CSSProperties {
   } as CSSProperties;
 }
 
+/** Luz de estúdio: clareia atrás do prato e assenta na cor cheia da receita onde fica o texto. */
 export function paletteBackground(p: RecipePalette): string {
   return p.backgroundSecondary
-    ? `linear-gradient(170deg, ${p.background} 0%, ${p.backgroundSecondary} 100%)`
+    ? `radial-gradient(64vmax 58vmax at 70% 38% in oklab, ${p.background} 0%, ${p.backgroundSecondary} 100%) ${p.backgroundSecondary}`
     : p.background;
 }

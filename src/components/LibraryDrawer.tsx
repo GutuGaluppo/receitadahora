@@ -2,14 +2,14 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
+import { EASE_OUT, SHEET_IN, SHEET_OUT } from "@/lib/motion";
+import { AccountPanel } from "./AccountPanel";
 import { ChevronLeft, Close, Sliders } from "./icons";
 import { SavedRecipes } from "./SavedRecipes";
 import { TasteProfile } from "./TasteProfile";
 
-const EASE = [0.22, 1, 0.36, 1] as const;
-
 /**
- * Desktop: cartão flutuante à direita, a Home continua visível atrás.
+ * Desktop: folha de altura cheia à direita, a Home continua visível atrás.
  * Mobile: tela cheia. A Home nunca desmonta, então scroll e estado dela são preservados.
  */
 export function LibraryDrawer({
@@ -22,6 +22,7 @@ export function LibraryDrawer({
   onOpenRecipe: (id: string) => void;
 }) {
   const [view, setView] = useState<"library" | "taste">("library");
+  const [returning, setReturning] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const openerRef = useRef<Element | null>(null);
 
@@ -43,23 +44,25 @@ export function LibraryDrawer({
       type="button"
       onClick={onClose}
       aria-label="Fechar biblioteca"
-      className="themed flex h-11 w-11 items-center justify-center rounded-full text-strong hover:bg-strong/10"
+      className="press flex h-11 w-11 items-center justify-center rounded-full text-strong hover:bg-strong/10"
     >
       <Close size={24} />
     </button>
   );
 
   return (
-    <AnimatePresence onExitComplete={() => setView("library")}>
+    <AnimatePresence onExitComplete={() => {
+        setView("library");
+        setReturning(false);
+      }}>
       {open && (
         <>
           <motion.div
             key="scrim"
-            className="fixed inset-0 z-40 bg-black/10"
+            className="fixed inset-0 z-40 bg-black/25"
             initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
+            animate={{ opacity: 1, transition: SHEET_IN }}
+            exit={{ opacity: 0, transition: SHEET_OUT }}
             onClick={onClose}
             aria-hidden
           />
@@ -68,22 +71,22 @@ export function LibraryDrawer({
             role="dialog"
             aria-modal="true"
             aria-label={view === "taste" ? "Meu gosto" : "Biblioteca"}
-            className="themed fixed inset-0 z-50 flex flex-col bg-card backdrop-blur-xl lg:inset-y-6 lg:left-auto lg:right-6 lg:w-[min(44vw,600px)] lg:rounded-[28px] lg:shadow-[0_30px_80px_-20px_rgba(70,35,10,0.45)]"
+            className="themed fixed inset-0 z-50 flex flex-col bg-sheet lg:left-auto lg:w-[min(46vw,660px)]"
             initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "100%" }}
-            transition={{ duration: 0.5, ease: EASE }}
+            animate={{ x: 0, transition: SHEET_IN }}
+            exit={{ x: "100%", transition: SHEET_OUT }}
           >
-            <div className="flex-1 overflow-y-auto overscroll-contain px-6 pb-12 pt-6 sm:px-9">
+            <div className="flex-1 overflow-y-auto overscroll-contain px-[var(--gutter)] pb-12 pt-5 lg:px-12 lg:pt-10">
+              {/* Entrar em "Meu gosto" avança (direita); voltar, recua. */}
               {view === "library" ? (
-                <>
+                <motion.div key="library" initial={returning ? { opacity: 0, x: -20 } : false} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25, ease: EASE_OUT }}>
                   <header className="mb-6 flex items-center justify-between gap-3">
-                    <h2 className="display text-[40px]">Biblioteca</h2>
+                    <h2 className="display text-[clamp(34px,4vw,56px)]">Biblioteca</h2>
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => setView("taste")}
-                        className="themed flex h-11 items-center gap-2 rounded-2xl bg-accent/12 px-4 text-[15px] font-medium text-strong hover:bg-accent/20"
+                        className="press flex h-11 items-center gap-2 whitespace-nowrap rounded-full px-3 text-[16px] font-medium text-strong hover:bg-strong/10"
                       >
                         <Sliders size={20} />
                         Meu gosto
@@ -92,24 +95,28 @@ export function LibraryDrawer({
                     </div>
                   </header>
                   <SavedRecipes onOpen={onOpenRecipe} />
-                </>
+                  <AccountPanel />
+                </motion.div>
               ) : (
-                <>
+                <motion.div key="taste" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25, ease: EASE_OUT }}>
                   <header className="mb-2 flex items-start justify-between gap-3">
                     <div>
                       <button
                         type="button"
-                        onClick={() => setView("library")}
-                        className="themed -ml-2 mb-2 flex min-h-11 items-center gap-1 px-2 text-[15px] text-muted hover:text-fg"
+                        onClick={() => {
+                          setReturning(true);
+                          setView("library");
+                        }}
+                        className="press -ml-2 mb-2 flex min-h-11 items-center gap-1 px-2 text-[15px] text-muted hover:text-fg"
                       >
                         <ChevronLeft size={18} /> Biblioteca
                       </button>
-                      <h2 className="display text-[40px]">Meu gosto</h2>
+                      <h2 className="display text-[clamp(34px,4vw,56px)]">Meu gosto</h2>
                     </div>
                     {close}
                   </header>
                   <TasteProfile />
-                </>
+                </motion.div>
               )}
             </div>
           </motion.aside>

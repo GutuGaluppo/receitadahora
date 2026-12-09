@@ -17,7 +17,7 @@ export function HistoryPage() {
 
   return (
     <>
-      <PageHeader title="Factory" subtitle="Histórico auditável: cada geração com template, provider, custo e eventos." />
+      <PageHeader eyebrow="Linha de produção editorial" title="Factory" subtitle="Histórico auditável: cada geração com template, provider, custo e eventos." />
       <FactoryTabs />
       <FilterBar>
         <Select label="Tipo" value={type} onChange={setType}><option value="">Todos os tipos</option>{Object.entries(TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>

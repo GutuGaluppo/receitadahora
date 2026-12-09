@@ -4,6 +4,7 @@ import { PALETTES, type PaletteName } from "./palettes";
 /** Fotos recortadas disponíveis em /public/recipes. As demais usam a ilustração gerada. */
 const IMAGES: Record<string, string> = {
   "pasta-cremosa-abobora": "/recipes/pasta-cremosa-abobora.webp",
+  "torrada-abacate-ovo": "/recipes/torrada-abacate-ovo.webp",
 };
 
 type Ing = [item: string, quantity: number, unit: string, optional?: boolean];

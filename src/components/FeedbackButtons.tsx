@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { FeedbackReason } from "@/types";
+import { Check } from "./icons";
 
 const REASONS: { id: FeedbackReason | undefined; label: string }[] = [
   { id: "too-slow", label: "Demora demais" },
@@ -11,28 +12,34 @@ const REASONS: { id: FeedbackReason | undefined; label: string }[] = [
   { id: undefined, label: "Só não é pra mim" },
 ];
 
-/** Linha discreta de feedback; "Outra sugestão" entra como último item. */
+/** Feedback discreto, junto do "Salvar"; "Outra sugestão" entra como último item. */
 export function FeedbackButtons({
   onLike,
   onDislike,
   onOther,
+  align = "center",
+  initialLiked = false,
 }: {
   onLike: () => void;
   onDislike: (reason?: FeedbackReason) => void;
   onOther: () => void;
+  align?: "center" | "start";
+  /** Já curtiu esta receita antes: o chip aparece marcado. */
+  initialLiked?: boolean;
 }) {
-  const [liked, setLiked] = useState(false);
+  const justify = align === "start" ? "justify-start" : "justify-center";
+  const [liked, setLiked] = useState(initialLiked);
   const [asking, setAsking] = useState(false);
 
   if (asking) {
     return (
-      <div role="group" aria-label="Por que não é pra você?" className="flex flex-wrap justify-center gap-2">
+      <div role="group" aria-label="Por que não é pra você?" className={`arrive flex flex-wrap gap-2 ${justify}`}>
         {REASONS.map((r) => (
           <button
             key={r.label}
             type="button"
             onClick={() => onDislike(r.id)}
-            className="themed min-h-11 rounded-full border border-strong/30 px-4 text-sm hover:border-strong hover:bg-strong/5"
+            className="press min-h-11 rounded-full bg-fg/8 px-4 text-[16px] hover:bg-fg/15"
           >
             {r.label}
           </button>
@@ -41,9 +48,9 @@ export function FeedbackButtons({
     );
   }
 
-  const link = "themed min-h-11 px-3 text-[15px] text-muted hover:text-fg";
+  const chip = "press inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[16px] hover:bg-fg/8";
   return (
-    <div className="flex flex-wrap items-center justify-center gap-x-1">
+    <div className={`flex flex-wrap items-center gap-1 ${justify}`}>
       <button
         type="button"
         aria-pressed={liked}
@@ -52,16 +59,14 @@ export function FeedbackButtons({
           setLiked(true);
           onLike();
         }}
-        className={`${link} ${liked ? "!text-strong font-medium" : ""}`}
+        className={`${chip} ${liked ? "font-semibold text-strong" : ""}`}
       >
-        {liked ? "Gostei ✓" : "Gostei"}
+        {liked && <Check size={17} />} Gostei
       </button>
-      <span aria-hidden className="text-muted/60">·</span>
-      <button type="button" onClick={() => setAsking(true)} className={link}>
+      <button type="button" onClick={() => setAsking(true)} className={chip}>
         Não é pra mim
       </button>
-      <span aria-hidden className="text-muted/60">·</span>
-      <button type="button" onClick={onOther} className={link}>
+      <button type="button" onClick={onOther} className={chip}>
         Outra sugestão
       </button>
     </div>
