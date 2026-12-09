@@ -8,7 +8,11 @@
  * - sem --apply só mostra o plano;
  * - nunca substitui o asset atual de um ingrediente;
  * - assets entram em "review", para aprovação editorial no Studio;
- * - se a gravação no D1 falhar, remove os objetos enviados ao R2.
+ * - se a gravação no D1 falhar, remove do R2 só os objetos que o D1 não registrou
+ *   (o D1 remoto não tem transação: uma falha no meio deixa parte gravada).
+ *
+ * Com mais de uma conta Cloudflare no login, defina a conta do staging:
+ *   CLOUDFLARE_ACCOUNT_ID=<id da conta "Receita da Hora"> npm run migrate:legacy-ingredient-images -- --apply
  *
  * Uso:
  *   npm run migrate:legacy-ingredient-images
@@ -152,9 +156,26 @@ try {
   // aceita BEGIN/COMMIT explícitos; cada par INSERT/UPDATE é idempotente.
   wrangler(["d1", "execute", "DB", "--env", "staging", "--remote", "--command", statements.join("\n")]);
 } catch (error) {
-  for (const key of uploaded.reverse()) {
+  // O D1 remoto aplica as instruções em sequência, sem transação: uma falha no meio
+  // deixa parte dos registros gravada. Só removemos do R2 o que o D1 NÃO registrou;
+  // apagar tudo deixaria registros apontando para arquivos inexistentes.
+  let registered;
+  try {
+    const rows = uploaded.length
+      ? query(`SELECT r2_key FROM assets WHERE deleted_at IS NULL AND r2_key IN (${uploaded.map(sql).join(",")})`)
+      : [];
+    registered = new Set(rows.map((row) => row.r2_key));
+  } catch {
+    console.error("✘ Não foi possível conferir o D1 após a falha. Nenhum arquivo foi removido do R2; revise manualmente:");
+    for (const key of uploaded) console.error(`  ${key}`);
+    throw error;
+  }
+  const orphans = uploaded.filter((key) => !registered.has(key));
+  for (const key of orphans) {
     try { wrangler(["r2", "object", "delete", `receita-da-hora-assets-staging/${key}`, "--remote"]); } catch { /* best effort: report the original error */ }
   }
+  if (registered.size) console.error(`• ${registered.size} imagem(ns) já registrada(s) no D1 foram mantidas no R2.`);
+  if (orphans.length) console.error(`• ${orphans.length} imagem(ns) sem registro foram removidas do R2.`);
   throw error;
 }
 
