@@ -19,6 +19,7 @@
     "db:migrate:production": "wrangler d1 migrations apply DB --env production --remote",
     "deploy:production": "npm run build && wrangler deploy --env production",
     "import:legacy": "node scripts/import-legacy.mjs",
+    "migrate:legacy-ingredient-images": "node scripts/migrate-legacy-ingredient-images.mjs",
     "smoke": "node scripts/smoke.mjs",
     "smoke:factory": "node scripts/smoke-factory.mjs"
   },
