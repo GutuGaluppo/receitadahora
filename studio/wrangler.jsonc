@@ -110,7 +110,7 @@
 				{
 					"binding": "DB",
 					"database_name": "receita-da-hora-studio-prod",
-					"database_id": "REPLACE_WITH_PRODUCTION_D1_ID",
+					"database_id": "d9c6ed7f-29e1-49f1-ad99-2b57a8a00b78",
 					"migrations_dir": "migrations"
 				}
 			],

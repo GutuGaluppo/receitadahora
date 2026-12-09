@@ -127,6 +127,7 @@ npx wrangler deploy --dry-run --env staging      # valida o bundle sem publicar
 - Metadados de recomendação (alérgenos, refeições, dietas, traits, clima, paleta) são confirmados por uma pessoa em **Receita → Metadados**.
   `allergens = NULL` bloqueia a publicação. A Content Factory nunca preenche esses campos.
 - `npm run import:legacy` gera `seed/legacy-import.sql` com as receitas do catálogo antigo do app (ids antigos em `legacy_ids`).
+  Com `-- --apply --env staging|production` também grava no D1 remoto do ambiente; depois, `npm run migrate:legacy-ingredient-images -- --apply --env <ambiente>` envia os recortes dos ingredientes.
 
 ## Decisões e limites do MVP
 - **Sem Cloudflare Images**: R2 basta no MVP; as chaves e a tabela `assets` já comportam derivados (`card`, `thumb`, WebP) depois.
